@@ -410,6 +410,9 @@ copy, PDF, 1.9 server protocol (`sEcho`, `iDisplayStart`).
 - Module definitions are immutable: create once, use on many grids; `serverSide(...).params(fn)` returns a new one.
 - `configure()`: most keys apply to grids created afterwards; `errorMode`, `maxPageSize`, `warnings` also reach existing grids.
 - ≥300 rows in one view switch to virtual rows (screen readers see rendered rows only); `virtual: false` opts out.
+- Host dropdowns inside cells are clipped by the horizontal scroll container unless they use fixed positioning
+  (Popper/Floating UI `strategy: "fixed"`, Bootstrap 4.4+ `popperConfig: { positionFixed: true }`, or `popover`).
+  In a sticky cell, set `aria-expanded="true"` on the open toggle so the cell stacks above the other rows.
 
 ## Version & compatibility
 

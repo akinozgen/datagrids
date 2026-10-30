@@ -129,6 +129,13 @@ end-to-end tests. Internal custom properties (`--dg-_*`) and undocumented elemen
     `aria-label`; where the tooltip adds information it is also the `aria-description`.
 16. **Never emitted:** `dataTable` or `dt-*` classes and events, inline widths (except rule 10),
     `@layer`, `!important` (except for reduced motion), tokens on `:root`, `title` on grid controls.
+17. **Popups in cells:** `.dg-scroll` scrolls horizontally (`overflow-x: auto`, which in CSS also
+    clips vertically), so an absolutely positioned menu in a cell is cut off at its edge — most
+    visibly when there are only a few rows. The scroll container never becomes a containing block for
+    `position: fixed` (no transform, filter or layout containment), so a popup with fixed positioning
+    escapes it: Popper 2, Bootstrap 5 and Floating UI `strategy: "fixed"`, Bootstrap 4.4+
+    `popperConfig: { positionFixed: true }`, or the native `popover` attribute. A sticky cell whose
+    toggle has `aria-expanded="true"` is raised above the sticky cells of the other rows.
 
 ## Safe customization examples
 
