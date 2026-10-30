@@ -609,6 +609,8 @@ table.dg-table {
   z-index: var(--dg-z-sticky-col);
 }
 .dg-table > thead > tr > th:where([data-sticky]) { z-index: var(--dg-z-sticky-corner); }
+/* açık host popup'ı (Bootstrap dropdown vb.) alttaki satırların yapışık hücrelerinin altında kalmasın */
+.dg-table > tbody > tr > td:where([data-sticky]:has([aria-expanded="true"])) { z-index: calc(var(--dg-z-sticky-col) + 1); }
 
 :where(.dg-frame[data-overflow~="end"]) .dg-table > * > tr > :is(td, th):where([data-sticky="end"]) { box-shadow: var(--dg-shadow-edge-end); }
 :where(.dg-frame[data-overflow~="start"]) .dg-table > * > tr > :is(td, th):where([data-sticky="start"]) { box-shadow: var(--dg-shadow-edge-start); }
