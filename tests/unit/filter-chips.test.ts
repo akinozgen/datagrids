@@ -408,9 +408,8 @@ describe("filterChips updates in place (U71)", () => {
     expect(scroll.hasAttribute("tabindex")).toBe(false);
     await press("durum");
     expect(document.activeElement).toBe(scroll);
-    // the core drops tabindex when nothing overflows; it must not drop the focus with it
-    scroll.removeAttribute("tabindex");
-    await flush();
+    // measuring again finds no overflow, but the focused region stays focusable
+    scroll.dispatchEvent(new Event("scroll"));
     expect(scroll.getAttribute("tabindex")).toBe("-1");
     $("#ad").focus();
     expect(scroll.hasAttribute("tabindex")).toBe(false);

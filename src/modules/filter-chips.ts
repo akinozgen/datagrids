@@ -124,32 +124,11 @@ export function filterChips(opts: FilterChipsOptions = {}): ModuleDef<"filterChi
         return { el: h("span", { class: "dg-filter-chip", "data-chip": item.key }, label, " ", value, x), label, value, x };
       };
 
-      // the last chip is gone: the table region takes the focus (tabbable only while it overflows)
-      let held: MutationObserver | null = null;
-      const release = () => {
-        const scroll = root.querySelector<HTMLElement>(".dg-scroll");
-        held?.disconnect();
-        held = null;
-        if (scroll?.getAttribute("tabindex") === "-1") scroll.removeAttribute("tabindex");
-      };
+      // the last chip is gone: the table region takes the focus (the grid drops the -1 when the focus leaves)
       const focusTable = () => {
         const scroll = root.querySelector<HTMLElement>(".dg-scroll");
-        if (!scroll) return;
-        const keep = () => scroll.hasAttribute("tabindex") || scroll.setAttribute("tabindex", "-1");
-        keep();
-        if (!held) {
-          // the grid drops the attribute when a resize finds no overflow, which would drop the focus too
-          held = new MutationObserver(keep);
-          held.observe(scroll, { attributes: true, attributeFilter: ["tabindex"] });
-          const leave = () => {
-            // a window blur keeps the element focused
-            if (document.activeElement === scroll) return;
-            scroll.removeEventListener("blur", leave);
-            release();
-          };
-          scroll.addEventListener("blur", leave, { signal: ctx.signal });
-        }
-        scroll.focus();
+        if (!scroll?.hasAttribute("tabindex")) scroll?.setAttribute("tabindex", "-1");
+        scroll?.focus();
       };
 
       const render = (next: Item[]) => {
@@ -216,7 +195,6 @@ export function filterChips(opts: FilterChipsOptions = {}): ModuleDef<"filterChi
       return {
         api: { chips: list, refresh: () => refresh(), clear: clearShown },
         destroy() {
-          release();
           box.remove();
         },
       };

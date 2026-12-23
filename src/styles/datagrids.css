@@ -258,6 +258,7 @@
   color: var(--dg-accent-fg);
 }
 .dg-btn[data-variant="primary"] > svg { color: currentColor; }
+.dg-btn[data-variant="primary"]:hover { background: color-mix(in oklab, var(--dg-accent-solid) 88%, var(--dg-fg)); border-color: transparent; }
 
 .dg-btn[data-variant="ghost"] {
   background: transparent;
@@ -866,12 +867,12 @@ table.dg-table {
 .dg-copy:hover { background: color-mix(in oklab, var(--dg-fg) 7%, transparent); color: var(--dg-fg); }
 .dg-copy:focus { outline: 2px solid transparent; }
 .dg-copy:focus-visible { outline: 2px solid var(--dg-accent-ink); outline-offset: 1px; }
-.dg-btn:where([data-state="copied"]) > svg,
+.dg-btn[data-state="copied"] > svg,   /* two classes: the pointer is still on the button, above `:hover > svg` */
 .dg-copy:where([data-state="copied"]) { color: light-dark(oklch(from var(--dg-tone-ok) min(l, 0.5) c h), var(--dg-tone-ok)); }
 
 /* ---------- relative time, progress ---------- */
 .dg-reltime { white-space: nowrap; }
-.dg-meter { --dg-_t: var(--dg-accent-solid); display: inline-flex; align-items: center; gap: calc(0.5 * var(--dg-u)); min-inline-size: 0; }
+.dg-meter { --dg-_t: var(--dg-accent-solid); display: inline-flex; vertical-align: top; align-items: center; gap: calc(0.5 * var(--dg-u)); min-inline-size: 0; }
 .dg-meter-bar { flex: none; inline-size: calc(4.5 * var(--dg-u)); block-size: calc(0.375 * var(--dg-u)); border-radius: var(--dg-radius-full); background: var(--dg-muted); overflow: hidden; }
 .dg-meter-fill { display: block; block-size: 100%; inline-size: var(--dg-meter, 0%); border-radius: inherit; background: var(--dg-_t); }
 .dg-meter-text { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1286,6 +1287,9 @@ table.dg-table {
   .dg-portal * {
     transition-duration: 1ms !important;
   }
+  /* even a 1ms transition on column widths makes a layout read right after a change return the old value */
+  .dg-table,
+  .dg-table col { transition-property: none !important; }
   .dg-skel { animation: none !important; }
   .dg-spin { animation: dg-pulse 1.6s ease-in-out infinite !important; }
   .dg-dialog[open] { animation: none !important; }

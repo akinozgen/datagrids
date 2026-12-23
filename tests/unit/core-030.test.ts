@@ -207,6 +207,35 @@ describe("empty state actions", () => {
     expect(g.table.tBodies[0]!.firstElementChild).not.toBe(before);
   });
 
+  it("a state button that goes away with its row hands the focus to the table region", async () => {
+    const g = await grid({ data: [{ id: 1, ad: "Jill" }], empty: {} });
+    const scroll = g.root.querySelector<HTMLElement>(".dg-scroll")!;
+    const clear = () => actionsOf(g)[0] as HTMLElement;
+    g.filters({ ad: "yok" });
+    clear().focus();
+    clear().click();
+    expect(g.viewRows()).toHaveLength(1);
+    expect(document.activeElement).toBe(scroll);
+    expect(scroll.getAttribute("tabindex")).toBe("-1");
+    scroll.blur();
+    expect(scroll.hasAttribute("tabindex")).toBe(false);
+    // focus elsewhere is not taken
+    const input = g.root.querySelector<HTMLElement>(".dg-search-input")!;
+    g.filters({ ad: "yok" });
+    input.focus();
+    g.clearFilters();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("destroy() after the page removed the grid neither throws nor brings the table back", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const t = host.appendChild(document.createElement("table"));
+    const g = new Datagrid(t, { label: "test", columns: [column.text("ad")], data: [{ id: 1, ad: "Jill" }] });
+    host.innerHTML = "";
+    expect(() => g.destroy()).not.toThrow();
+    expect(host.childNodes).toHaveLength(0);
+  });
+
   it("U21: clearFilters() loads once from page 1; a manual grid does not break", async () => {
     const many = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, ad: `r${i + 1}` }));
     const s = server(() => many);

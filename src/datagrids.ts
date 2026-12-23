@@ -1230,6 +1230,16 @@ export class Datagrid implements DatagridApi {
   }
 
   private renderBody(): void {
+    // a button of the state row (clear, retry…) goes away with it: the table region keeps the focus
+    const focused = this.tbody.querySelector(":scope > .dg-state-row")?.contains(document.activeElement);
+    this.drawBody();
+    // keyboardGrid puts the focus on a cell itself
+    if (!focused || document.activeElement !== document.body || this.table.getAttribute("role") === "grid") return;
+    if (!this.scroller.hasAttribute("tabindex")) this.scroller.setAttribute("tabindex", "-1");
+    this.scroller.focus({ preventScroll: true });
+  }
+
+  private drawBody(): void {
     const s = this.st.status;
     if (!this.view.length) {
       this.trByKey.clear();
@@ -1849,6 +1859,10 @@ export class Datagrid implements DatagridApi {
       this.updateOverflow();
       this.onVirtualScroll();
     }, { ...sig, passive: true });
+    this.scroller.addEventListener("blur", () => {
+      const s = this.scroller;
+      if (document.activeElement !== s && s.getAttribute("tabindex") === "-1") s.removeAttribute("tabindex");
+    }, sig);
     this.tbody.addEventListener("click", (e) => {
       const btn = (e.target as Element).closest<HTMLButtonElement>(".dg-copy");
       if (!btn) return;
@@ -1919,7 +1933,9 @@ export class Datagrid implements DatagridApi {
     }
     if (parts.length) this.frame.setAttribute("data-overflow", parts.join(" "));
     else this.frame.removeAttribute("data-overflow");
-    toggleAttr(s, "tabindex", max > 1, "0");
+    // focused: dropping the attribute would drop the focus too, so it stays until the focus leaves
+    const focused = document.activeElement === s;
+    toggleAttr(s, "tabindex", max > 1 || focused, max > 1 ? "0" : "-1");
   }
 
   private announce(msg: string): void {
@@ -1959,7 +1975,10 @@ export class Datagrid implements DatagridApi {
     if (this.origThead) this.thead.replaceWith(this.origThead);
     else this.thead.remove();
     if (this.origTfoot && this.table.tFoot !== this.origTfoot) this.table.append(this.origTfoot);
-    if (this.origParent) this.origParent.insertBefore(this.table, this.origNext && this.origNext.parentNode === this.origParent ? this.origNext : this.root);
+    const parent = this.origParent;
+    if (parent && this.origNext?.parentNode === parent) parent.insertBefore(this.table, this.origNext);
+    // the page moved the grid: the table goes where the grid is; a grid the page already removed stays out
+    else if (parent) this.root.parentNode?.insertBefore(this.table, this.root);
     this.root.remove();
     byTable.delete(this.table);
     if (this.name && byName.get(this.name) === this) byName.delete(this.name);
