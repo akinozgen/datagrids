@@ -1417,7 +1417,8 @@ table.dg-table {
 .dg-btn-badge:where(.dg-btn:hover > *) { color: color-mix(in oklab, var(--dg-muted-fg) 80%, var(--dg-fg)); }
 
 /* ---------- KOLON FİLTRESİ (A5/A5b) ---------- */
-.dg-table > thead > tr > th:where(.dg-th-filterable) { position: relative; }
+/* zero specificity: the sticky header and sticky column rules must win */
+:where(.dg-table > thead > tr > th.dg-th-filterable) { position: relative; }
 .dg-table > thead > tr > th:where(.dg-th-filterable) > .dg-sort { padding-inline-end: calc(var(--dg-cell-pad-x) + 1.5 * var(--dg-u)); }
 .dg-table > thead > tr > th:where(.dg-th-filterable):not(:has(> .dg-sort)) { padding-inline-end: calc(var(--dg-cell-pad-x) + 1.5 * var(--dg-u)); }
 .dg-colfilter {
