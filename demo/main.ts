@@ -18,6 +18,7 @@ import "./sections/extras";
 import "./sections/selection";
 import "./sections/light";
 import "./sections/should";
+import "./sections/saved";
 import "./sections/can";
 import { buildOverview } from "./overview";
 import { buildNews } from "./sections/news";

@@ -26,6 +26,7 @@ describe("module factories carry a stable moduleName", () => {
     ["filterPresets", () => dg.filterPresets({ presets: [] }) as never],
     ["autoRefresh", () => dg.autoRefresh() as never],
     ["multiSort", () => dg.multiSort() as never],
+    ["savedFilters", () => dg.savedFilters() as never],
   ];
   for (const [fn, make] of samples) {
     it(fn, () => {

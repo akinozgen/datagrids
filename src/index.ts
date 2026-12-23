@@ -87,3 +87,4 @@ export { rowReorder, reorderColumn, REORDER_KEY, type RowReorderOptions, type Ro
 export { multiSort, type MultiSortApi, type MultiSortOptions } from "./modules/multi-sort";
 export { autoRefresh, type AutoRefreshApi, type AutoRefreshOptions } from "./modules/auto-refresh";
 export { filterPresets, type FilterPresetsOptions, type FilterPresetsApi, type FilterPreset } from "./modules/filter-presets";
+export { savedFilters, type SavedFiltersApi, type SavedFiltersOptions, type SavedFiltersStore, type SavedFiltersStoreContext, type SavedFiltersMessages } from "./modules/saved-filters";

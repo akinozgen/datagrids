@@ -1,5 +1,6 @@
 // Yenilikler: son sürümdeki her değişiklik için canlı bir örnek; sayfanın en üstünde durur.
-import { Datagrid, actions, arraySource, column, reorderColumn, rowReorder, selection, serverSide, yajra } from "@/index";
+import "@/styles/saved-filters.css";
+import { Datagrid, actions, arraySource, column, columnFilters, reorderColumn, rowReorder, savedFilters, selection, serverSide, yajra } from "@/index";
 import type { Row } from "@/index";
 import { durumLabels, durumTones, people } from "../data";
 import { log, table, tools } from "../shared";
@@ -29,6 +30,21 @@ interface News {
 }
 
 const items: News[] = [
+  {
+    id: "yeni-kayitli-filtreler",
+    title: "Kayıtlı filtreler (0.2.0)",
+    lead: "Filtreleri adıyla kaydedin, tek tıkla geri getirin. Bir kolon başlığından filtre uygulayın (ya da arama yapın), “Kayıtlı filtreler” düğmesinden kaydedin; kayıtlar tarayıcıda kalır.",
+    build(card) {
+      const t = table(card, "n-kayitli");
+      new Datagrid(t, {
+        name: "n-kayitli",
+        label: "Kayıtlı filtre örneği",
+        pageSize: 5,
+        columns: [column.text("ad", { title: "Personel" }), column.text("birim", { title: "Birim" }), column.money("tutar", { title: "Tutar" })],
+        use: [arraySource(people(30, 19) as unknown as Row[]), columnFilters(), savedFilters({ key: "n-kayitli" })],
+      });
+    },
+  },
   {
     id: "yeni-locale",
     title: "Bozuk dil etiketi grid'i düşürmez",

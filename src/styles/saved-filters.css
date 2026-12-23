@@ -1,0 +1,158 @@
+/* ---------- SAVED FILTERS (savedFilters) ---------- */
+.dg-saved { inline-size: min(calc(20 * var(--dg-u)), calc(100vw - 1rem)); }
+/* only the list scrolls, so nothing ever covers a focused row. --dg-_room is set by the module */
+.dg-saved-view {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(min(var(--dg-panel-max-h), var(--dg-_room, 100dvh)) - 2 * var(--dg-panel-pad) - 2px);
+}
+
+/* trigger: name of the record in effect, accent + filled bookmark, dot when modified */
+.dg-saved-trigger > .dg-btn-text {
+  max-inline-size: calc(12 * var(--dg-u));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(.dg-saved-trigger) > .dg-btn-badge:empty { display: none; }
+.dg-btn:where(.dg-saved-trigger[data-active]) { border-color: var(--dg-accent-ink); color: var(--dg-accent-ink); }
+:where(.dg-saved-trigger[data-active]) > svg:first-child { fill: var(--dg-accent-ink); stroke: var(--dg-accent-ink); }
+.dg-saved-trigger > .dg-spin { fill: none; }
+.dg-saved-mod {
+  flex: none;
+  inline-size: calc(0.375 * var(--dg-u));
+  block-size: calc(0.375 * var(--dg-u));
+  border-radius: var(--dg-radius-full);
+  background: currentColor;
+}
+.dg-saved-mod[hidden] { display: none; }
+
+/* rows: permanent radio dot + always visible rename / delete */
+.dg-saved-list {
+  display: grid;
+  min-block-size: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* two rows stay in reach however little room there is (the whole panel scrolls then) */
+.dg-saved-list:where(:has(> :nth-child(2))) { min-block-size: calc(2 * var(--dg-menu-item-h)); }
+.dg-saved-row { display: flex; align-items: center; gap: calc(0.125 * var(--dg-u)); }
+.dg-saved-row > .dg-saved-apply {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-block: calc(0.375 * var(--dg-u));
+  outline-offset: -2px; /* inside: the scrolling list would clip it */
+}
+.dg-saved-apply > .dg-panel-item-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* muted text needs more weight on the row's hover / focus background */
+:where(.dg-saved-apply:hover, .dg-saved-apply:focus-visible) > .dg-panel-item-meta {
+  color: color-mix(in oklab, var(--dg-muted-fg) 70%, var(--dg-fg));
+}
+.dg-saved-dot {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: calc(0.875 * var(--dg-u));
+  block-size: calc(0.875 * var(--dg-u));
+  border: 1.5px solid var(--dg-border-strong);
+  border-radius: var(--dg-radius-full);
+  background: var(--dg-bg);
+  transition: border-color 120ms var(--dg-ease-out);
+}
+.dg-saved-dot::after {
+  content: "";
+  inline-size: calc(0.375 * var(--dg-u));
+  block-size: calc(0.375 * var(--dg-u));
+  border-radius: var(--dg-radius-full);
+  background: var(--dg-accent-solid);
+  transform: scale(0);
+  transition: transform 120ms var(--dg-ease-out);
+}
+:where(.dg-saved-apply:hover) .dg-saved-dot { border-color: var(--dg-fg); }
+:where(.dg-saved-row[data-active]) .dg-saved-dot { border-color: var(--dg-accent-solid); }
+:where(.dg-saved-row[data-active]) .dg-saved-dot::after { transform: scale(1); }
+.dg-saved-act,
+.dg-saved-lock {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--dg-menu-item-h);
+  block-size: var(--dg-menu-item-h);
+  color: var(--dg-muted-fg);
+}
+.dg-saved-act {
+  padding: 0;
+  border: 0; /* a transparent border turns visible in forced colors */
+  border-radius: var(--dg-radius-xs);
+  background: transparent;
+  cursor: pointer;
+}
+.dg-saved-act > svg,
+.dg-saved-lock > svg { inline-size: calc(0.875 * var(--dg-u)); block-size: calc(0.875 * var(--dg-u)); }
+.dg-saved-act:hover { background: color-mix(in oklab, var(--dg-fg) 7%, transparent); color: var(--dg-fg); }
+.dg-saved-act:where([data-act="remove"]):hover { color: var(--dg-tone-bad); }
+.dg-saved-act:focus-visible { outline: 2px solid var(--dg-accent-ink); outline-offset: -1px; }
+
+.dg-saved-status,
+.dg-saved-hint,
+.dg-saved-error { padding: calc(0.5 * var(--dg-u)); font-size: var(--dg-font-size-sm); }
+.dg-saved-status,
+.dg-saved-hint { color: var(--dg-muted-fg); }
+.dg-saved-status { display: flex; align-items: center; gap: calc(0.375 * var(--dg-u)); }
+.dg-saved-error { color: light-dark(oklch(from var(--dg-tone-bad) min(l, 0.5) c h), var(--dg-tone-bad)); }
+.dg-saved-error:empty { display: none; }
+
+.dg-saved-foot {
+  flex-wrap: wrap;
+  margin: var(--dg-panel-pad) calc(-1 * var(--dg-panel-pad)) calc(-1 * var(--dg-panel-pad));
+  padding: var(--dg-panel-pad);
+  border-block-start: 1px solid var(--dg-line);
+}
+.dg-saved-foot > .dg-btn {
+  flex: 1 1 auto;
+  block-size: auto;
+  min-block-size: var(--dg-control-h);
+  padding-block: calc(0.25 * var(--dg-u));
+  white-space: normal;
+}
+.dg-saved-foot > .dg-saved-hint { flex-basis: 100%; }
+/* the primary variant must not look enabled while there is nothing to save */
+.dg-btn:where(.dg-saved-foot > *)[aria-disabled="true"] {
+  background: var(--dg-muted);
+  border-color: var(--dg-border);
+  color: var(--dg-muted-fg);
+}
+
+.dg-saved-form { display: grid; gap: calc(0.375 * var(--dg-u)); }
+.dg-saved-form > .dg-panel-foot { justify-content: flex-end; }
+.dg-saved-name {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--dg-control-h);
+  padding-inline: var(--dg-control-pad-x);
+  border: 1px solid var(--dg-border);
+  border-radius: var(--dg-control-radius);
+  background: var(--dg-bg);
+  color: var(--dg-fg);
+  font-size: var(--dg-font-size);
+}
+.dg-saved-name:hover { border-color: var(--dg-border-hover); }
+.dg-saved-name:focus { outline: 2px solid transparent; border-color: var(--dg-accent-ink); box-shadow: 0 0 0 3px var(--dg-ring); }
+.dg-saved-name[aria-invalid="true"] { border-color: var(--dg-tone-bad); }
+
+@media (forced-colors: active) {
+  .dg-saved-dot { border-color: ButtonText; }
+  .dg-btn:where(.dg-saved-trigger[data-active]) { border-color: Highlight; }
+  :where(.dg-saved-trigger[data-active]) > svg:first-child { fill: currentColor; stroke: currentColor; }
+  :where(.dg-saved-row[data-active]) .dg-saved-dot { border-color: Highlight; }
+  :where(.dg-saved-row[data-active]) .dg-saved-dot::after { background: Highlight; }
+  .dg-saved-mod { background: ButtonText; }
+  .dg-saved-act:disabled { color: GrayText; }
+}

@@ -319,10 +319,42 @@ export interface CoreEvents {
   beforeReorder: ReorderEvent & { cancel(): void };
   reorder: ReorderEvent;
   reordererror: ReorderEvent & { error: unknown };
+  /** savedFilters */
+  beforeFilterApply: { filter: SavedFilter; values: SavedFilterValues; cancel(): void };
+  filterapply: { filter: SavedFilter };
+  beforeFilterSave: { filter: SavedFilterDraft; cancel(): void };
+  filtersave: { filter: SavedFilter; created: boolean };
+  beforeFilterRemove: { filter: SavedFilter; cancel(): void };
+  filterremove: { filter: SavedFilter };
+  filtererror: { op: "list" | "save" | "remove" | "apply"; error: unknown; filter?: SavedFilter | SavedFilterDraft };
   /** responsive: the set of collapsed columns changed */
   collapse: { columns: string[] };
   destroy: {};
 }
+
+/* ---------- saved filters (savedFilters module) ---------- */
+
+/** What a saved filter holds. Every part is optional; a missing part means "empty". */
+export interface SavedFilterValues {
+  /** filterPanel control values in raw form (as `filterPanel.raw()` returns them) */
+  panel?: Record<string, string | string[] | null>;
+  /** `grid.filters()` values outside the panel (column filters, page keys); JSON-safe values only */
+  filters?: Record<string, unknown>;
+  search?: string;
+  /** only with `include: ["sort"]` */
+  sort?: SortSpec[];
+}
+
+export interface SavedFilter {
+  id: string;
+  name: string;
+  values: SavedFilterValues;
+  /** shared / fixed record: can be applied, not renamed, replaced or deleted */
+  readonly?: boolean;
+}
+
+/** A record on its way to the store: no `id` yet when it is new. */
+export type SavedFilterDraft = Omit<SavedFilter, "id"> & { id?: string };
 
 /** A row move (rowReorder): page-local indexes; `offset + index` is the absolute position. */
 export interface ReorderEvent {
