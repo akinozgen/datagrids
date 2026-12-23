@@ -91,8 +91,8 @@ export interface BulkAction {
   tone?: "danger";
   /** permission flag: false → the button does not exist */
   can?: boolean;
-  /** a returned promise keeps the bar's actions disabled until it settles */
-  onClick(payload: SelectionPayload, grid: DatagridApi, selection: SelectionApi): void | PromiseLike<unknown>;
+  /** a returned promise keeps the bar's actions disabled until it settles; `button` is the clicked one */
+  onClick(payload: SelectionPayload, grid: DatagridApi, selection: SelectionApi, button?: HTMLButtonElement): void | PromiseLike<unknown>;
 }
 
 export interface SelectionOptions {
@@ -103,7 +103,7 @@ export interface SelectionOptions {
   selectAllMatching?: boolean;
   /** row checkbox accessible name; default: first text column value */
   label?: (row: Row) => string;
-  /** persistent bulk bar; false → no bar */
+  /** persistent bulk bar, drawn only when it has a permitted action; false → no bar */
   bulk?: false | { actions?: BulkAction[] };
   messages?: Partial<SelectionMessages>;
   /** permission flag */
@@ -286,7 +286,9 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
 
       /* ---------- bulk bar ---------- */
 
-      const bar = opts.bulk === false ? null : h("div", { class: "dg-bulk", role: "group", "aria-label": m.bar });
+      const actions = (opts.bulk ? opts.bulk.actions ?? [] : []).filter((a) => a.can !== false);
+      // a bar without actions is not drawn: its hint would promise something that never comes
+      const bar = !actions.length ? null : h("div", { class: "dg-bulk", role: "group", "aria-label": m.bar });
       const countNum = h("span", { class: "dg-bulk-count" }, "0");
       const status = h("span", { class: "dg-bulk-status" }, countNum, ` ${m.selected}`);
       const sep = h("span", { class: "dg-bulk-sep", "aria-hidden": "true" });
@@ -298,7 +300,6 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
       const actionsBox = h("div", { class: "dg-bulk-actions" });
       let busy = false;
       const actionBtns: Array<{ btn: HTMLButtonElement; a: BulkAction }> = [];
-      const actions = (opts.bulk ? opts.bulk.actions ?? [] : []).filter((a) => a.can !== false);
       for (const a of actions) {
         const btn = h("button", { type: "button", class: "dg-btn", "data-action": a.id, disabled: true });
         const svg = a.icon ? (a.icon.trimStart().startsWith("<") ? a.icon : icons[a.icon as IconName]) : null;
@@ -310,7 +311,8 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
         } else btn.textContent = a.label;
         btn.addEventListener("click", () => {
           if (btn.disabled || busy) return;
-          const out = a.onClick(api.payload(), grid, api);
+          const focused = document.activeElement === btn;
+          const out = a.onClick(api.payload(), grid, api, btn);
           if (out && typeof (out as Promise<unknown>).then === "function") {
             busy = true;
             btn.setAttribute("aria-busy", "true");
@@ -320,6 +322,9 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
               busy = false;
               btn.removeAttribute("aria-busy");
               syncBar();
+              // disabling the button dropped the focus to <body>: give it back, unless the user went elsewhere
+              const now = document.activeElement;
+              if (focused && (!now || now === document.body) && btn.isConnected && !btn.disabled) btn.focus({ preventScroll: true });
             });
           }
         });
@@ -372,7 +377,7 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
           }
           nodes.push(clearBtn);
         }
-        if (actionBtns.length) nodes.push(actionsBox);
+        nodes.push(actionsBox);
         place(nodes);
       };
 

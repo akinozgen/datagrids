@@ -78,6 +78,9 @@ async function make(opts: Parameters<typeof selection>[0] = {}, data = rows(12),
   return { g, t, sel: g.module(selection) as SelectionApi };
 }
 
+/** the bulk bar is drawn only with at least one action */
+const withBar = { bulk: { actions: [{ id: "dene", label: "Dene", onClick: () => {} }] } };
+
 const rowInputs = (t: HTMLTableElement) => Array.from(t.querySelectorAll<HTMLInputElement>("tbody .dg-check-input"));
 const head = (t: HTMLTableElement) => t.querySelector<HTMLInputElement>("thead .dg-check-input")!;
 
@@ -85,7 +88,7 @@ describe("selection()", () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it("renders header + row checkboxes with accessible names", async () => {
-    const { t, g } = await make();
+    const { t, g } = await make(withBar);
     expect(head(t).getAttribute("aria-label")).toBe("Sayfadaki tümünü seç");
     const inputs = rowInputs(t);
     expect(inputs).toHaveLength(5);
@@ -93,11 +96,12 @@ describe("selection()", () => {
     expect(t.querySelector('th[data-col="select"] .dg-check')).not.toBeNull();
     expect(g.root.querySelector(".dg-bulk")!.hasAttribute("data-active")).toBe(false);
     expect(g.root.querySelector(".dg-bulk-count")!.textContent).toBe("0");
-    expect(g.root.querySelectorAll<HTMLButtonElement>(".dg-bulk .dg-btn")).toHaveLength(0);
+    const buttons = g.root.querySelectorAll<HTMLButtonElement>(".dg-bulk .dg-btn");
+    expect(Array.from(buttons, (b) => [b.dataset.action, b.disabled])).toEqual([["dene", true]]);
   });
 
   it("row click selects, marks the row and keeps it across pages", async () => {
-    const { t, g, sel } = await make();
+    const { t, g, sel } = await make(withBar);
     rowInputs(t)[1]!.click();
     rowInputs(t)[3]!.click();
     expect(sel.keys()).toEqual(["2", "4"]);
@@ -134,7 +138,7 @@ describe("selection()", () => {
   });
 
   it("offers select-all-matching only for a full page, then switches to all + except", async () => {
-    const { t, g, sel } = await make();
+    const { t, g, sel } = await make(withBar);
     const bar = g.root.querySelector(".dg-bulk")!;
     rowInputs(t)[0]!.click();
     expect(bar.querySelector(".dg-textbtn")!.textContent).toBe("Seçimi temizle");
@@ -282,9 +286,94 @@ describe("selection()", () => {
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
+  /** an async action whose button lost the focus to <body>, as a disabled button does in a browser */
+  async function busyAction() {
+    let settle!: () => void;
+    const onClick = vi.fn(() => new Promise<void>((ok) => (settle = ok)));
+    const { t, g, sel } = await make({ bulk: { actions: [{ id: "sil", label: "Sil", onClick }] } });
+    const btn = g.root.querySelector<HTMLButtonElement>(".dg-bulk-actions .dg-btn")!;
+    rowInputs(t)[0]!.click();
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    const dropFocus = () => {
+      elsewhere.focus();
+      elsewhere.blur();
+      expect(document.activeElement).toBe(document.body);
+    };
+    return { t, g, sel, btn, onClick, elsewhere, dropFocus, settle: async () => (settle(), await flush()) };
+  }
+
+  it("passes the clicked button to the action", async () => {
+    const a = await busyAction();
+    a.btn.click();
+    expect(a.onClick.mock.calls[0]).toHaveLength(4);
+    expect((a.onClick.mock.calls[0] as unknown[])[3]).toBe(a.btn);
+    await a.settle();
+  });
+
+  it("gives the focus back to the button after an async action", async () => {
+    const a = await busyAction();
+    a.btn.focus();
+    a.btn.click();
+    a.dropFocus();
+    await a.settle();
+    expect(document.activeElement).toBe(a.btn);
+  });
+
+  it("leaves the focus alone when the user moved on, or the button did not have it", async () => {
+    const a = await busyAction();
+    a.btn.focus();
+    a.btn.click();
+    a.elsewhere.focus();
+    await a.settle();
+    expect(document.activeElement).toBe(a.elsewhere);
+    a.dropFocus();
+    a.btn.click();
+    await a.settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("does not focus a button that is disabled once the action settles", async () => {
+    const a = await busyAction();
+    a.btn.focus();
+    a.btn.click();
+    a.dropFocus();
+    a.sel.clear();
+    await a.settle();
+    expect(a.btn.disabled).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("bulk:false mounts no bar", async () => {
     const { g } = await make({ bulk: false });
     expect(g.root.querySelector(".dg-bulk")).toBeNull();
+  });
+
+  it("draws no bar without actions; rows are still selectable, also all matching", async () => {
+    const { t, g, sel } = await make();
+    expect(g.root.querySelector(".dg-bulk")).toBeNull();
+    head(t).click();
+    expect(sel.count()).toBe(5);
+    sel.selectAllMatching();
+    expect(sel.isAll()).toBe(true);
+    expect(sel.count()).toBe(12);
+    rowInputs(t)[0]!.click();
+    expect(sel.count()).toBe(11);
+    g.page(2);
+    await flush();
+    expect(rowInputs(t).every((i) => i.checked)).toBe(true);
+    sel.clear();
+    expect(rowInputs(t).some((i) => i.checked)).toBe(false);
+    expect(g.root.querySelector(".dg-bulk")).toBeNull();
+    expect(g.root.querySelector(".dg-textbtn")).toBeNull();
+  });
+
+  it("draws no bar when every action is denied or the list is empty", async () => {
+    const onClick = () => {};
+    const denied = await make({ bulk: { actions: [{ id: "a", label: "A", can: false, onClick }] } });
+    expect(denied.g.root.querySelector(".dg-bulk")).toBeNull();
+    denied.g.destroy();
+    const empty = await make({ bulk: { actions: [] } });
+    expect(empty.g.root.querySelector(".dg-bulk")).toBeNull();
   });
 
   it("drops keys of removed rows in client mode", async () => {
@@ -336,7 +425,8 @@ describe("selection()", () => {
   });
 
   it("destroy removes the bar and restores the table", async () => {
-    const { g, t } = await make();
+    const { g, t } = await make(withBar);
+    expect(document.querySelector(".dg-bulk")).not.toBeNull();
     rowInputs(t)[0]!.click();
     g.destroy();
     expect(document.querySelector(".dg-bulk")).toBeNull();

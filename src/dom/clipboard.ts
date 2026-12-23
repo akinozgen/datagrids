@@ -10,7 +10,11 @@ export async function writeClipboard(host: HTMLElement, text: Data, html?: Data)
     try {
       // the clipboard is called right away: waiting for the data first would lose the user activation
       if (html !== undefined && typeof ClipboardItem !== "undefined" && clip.write) {
-        const blob = (data: Data, type: string) => Promise.resolve(data).then((s) => new Blob([s], { type }));
+        const blob = (data: Data, type: string) => {
+          const b = Promise.resolve(data).then((s) => new Blob([s], { type }));
+          b.catch(() => {}); // the clipboard may refuse before it reads the data
+          return b;
+        };
         await clip.write([new ClipboardItem({ "text/plain": blob(text, "text/plain"), "text/html": blob(html, "text/html") })]);
       } else await clip.writeText(typeof text === "string" ? text : await text);
       return;

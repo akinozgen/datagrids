@@ -866,6 +866,7 @@ table.dg-table {
 .dg-copy:hover { background: color-mix(in oklab, var(--dg-fg) 7%, transparent); color: var(--dg-fg); }
 .dg-copy:focus { outline: 2px solid transparent; }
 .dg-copy:focus-visible { outline: 2px solid var(--dg-accent-ink); outline-offset: 1px; }
+.dg-btn:where([data-state="copied"]) > svg,
 .dg-copy:where([data-state="copied"]) { color: light-dark(oklch(from var(--dg-tone-ok) min(l, 0.5) c h), var(--dg-tone-ok)); }
 
 /* ---------- relative time, progress ---------- */
@@ -1488,6 +1489,8 @@ table.dg-table {
 .dg-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: calc(0.375 * var(--dg-u)); }
 .dg-filter-chips[hidden] { display: none; }
 .dg-filter-chip {
+  max-inline-size: 100%;
+  min-inline-size: 0;
   display: inline-flex;
   align-items: center;
   gap: calc(0.25 * var(--dg-u));
@@ -1501,6 +1504,8 @@ table.dg-table {
   white-space: nowrap;
 }
 .dg-filter-chip-col { color: var(--dg-accent-ink); font-weight: var(--dg-weight-strong); }
+.dg-filter-chip-col, .dg-filter-chip-x { flex: none; }
+.dg-filter-chip-value { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .dg-filter-chip-x {
   display: inline-grid;
   place-items: center;
