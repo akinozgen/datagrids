@@ -1,0 +1,28 @@
+/* ---------- CHANGE FLASH (flashChanges) ----------
+   The keyframe has no `to`: the cell fades back to its own background (zebra, tone, selection). The outline
+   marks the change without relying on colour. */
+.dg { --dg-_flash: color-mix(in oklab, var(--dg-accent-solid) 22%, var(--dg-bg)); }
+
+@keyframes dg-flash {
+  from { background-color: var(--dg-_flash); }
+}
+
+.dg-table > tbody > tr > td:where([data-dg-flash]),
+.dg-table > tbody > tr:where([data-dg-flash]) > td {
+  animation: dg-flash var(--dg-_flash-dur, 1.6s) var(--dg-ease-out);
+  outline: 1px solid color-mix(in oklab, var(--dg-accent-solid) 55%, transparent);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-table > tbody > tr > td:where([data-dg-flash]),
+  .dg-table > tbody > tr:where([data-dg-flash]) > td {
+    animation: none;
+    background-color: var(--dg-_flash);
+  }
+}
+
+@media (forced-colors: active) {
+  .dg-table > tbody > tr > td:where([data-dg-flash]),
+  .dg-table > tbody > tr:where([data-dg-flash]) > td { outline-color: Highlight; }
+}
