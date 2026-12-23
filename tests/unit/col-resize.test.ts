@@ -577,6 +577,31 @@ describe("colResize + responsive", () => {
       g.colResize.reset();
       expect(g.responsive.collapsed()).toEqual([]);
     });
+
+    it(`the first column makes room for the expand button, only while something is collapsed (${order})`, async () => {
+      // jsdom has no layout: the button is 30px wide
+      vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains("dg-expand") ? ({ ...rect.call(this), width: 30 } as DOMRect) : rect.call(this);
+      });
+      document.body.innerHTML = "<table id='t'></table>";
+      const t = document.getElementById("t") as HTMLTableElement;
+      const mods = order === "responsive first" ? [responsive(), colResize()] : [colResize(), responsive()];
+      const g = new Datagrid(t, { label: "test", columns: list(), use: [arraySource(rows), ...mods] }) as G & { responsive: ResponsiveApi };
+      grids.push(g);
+      layout(t, 560);
+      await flush();
+      const first = () => (own(t)!.children[0] as HTMLElement).style.inlineSize;
+
+      g.colResize.set("ad", 280);
+      expect(g.responsive.collapsed()).toEqual(["tutar"]);
+      expect(first()).toBe("120px");
+      expect(parseFloat(total(t))).toBeLessThanOrEqual(560);
+      expect(g.root.querySelectorAll(":scope > .dg-expand").length).toBe(0); // the probe is gone
+
+      g.colResize.set("ad", 200);
+      expect(g.responsive.collapsed()).toEqual([]);
+      expect(first()).toBe("90px");
+    });
   }
 });
 

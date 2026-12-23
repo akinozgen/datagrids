@@ -69,6 +69,8 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
       let pending = false; // there are widths, but nothing to measure yet
       let stale = false; // the lock may be measured from rows that do not match the header: only new rows clear it
       let virtual = false;
+      // room for the expand button `responsive` puts into the first data column (0: none, or already measured)
+      let expandRoom = 0;
       let ownDetail: object | null = null;
 
       const column = (key: string) => grid.columns().find((c) => c.key === key);
@@ -85,6 +87,15 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
       const handleIn = (key: string) => cellOf(key)?.querySelector<HTMLElement>(HANDLE);
       const rtl = () => getComputedStyle(table).direction === "rtl";
       const widthNow = (key: string) => cellOf(key)?.getBoundingClientRect().width || widths.get(key) || min;
+      /** width of that button with its margin, read from a probe: nothing may be collapsed yet */
+      const measureExpand = () => {
+        if (!grid.module({ name: "responsive" } as AnyModule) || table.tBodies[0]?.querySelector(":scope > tr > td > .dg-expand")) return 0;
+        const probe = h("span", { class: "dg-expand" });
+        root.append(probe);
+        const width = probe.getBoundingClientRect().width + (parseFloat(getComputedStyle(probe).marginInlineEnd) || 0);
+        probe.remove();
+        return Math.ceil(width);
+      };
 
       const setValue = (handle: Element) => handle.setAttribute("aria-valuenow", String(clamp(widthNow(keyOf(handle)))));
       const setValues = () => {
@@ -141,6 +152,11 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
           const c = cols.get(keyOf(th));
           if (c && !c.col && !c.sticky && shown(th) && !widths.has(c.key)) flex = th;
         }
+        const collapsing = cells.some((th) => th.hasAttribute("data-dg-collapsed"));
+        const anchor = cells.find((th) => {
+          const c = cols.get(keyOf(th));
+          return c && !c.col && !c.sticky && shown(th);
+        });
         const cg = colgroup ?? h("colgroup", { class: "dg-cols", "data-dg-resize": true });
         while (cg.children.length < cells.length) cg.append(document.createElement("col"));
         while (cg.children.length > cells.length) cg.lastElementChild!.remove();
@@ -151,12 +167,14 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
           const c = cols.get(key);
           const auto = measured.get(key) ?? 0;
           col.hidden = !shown(th);
+          const room = collapsing && th === anchor ? expandRoom : 0;
           if (th === flex) {
             col.removeAttribute("style");
-            total += Math.max(min, auto);
+            total += Math.max(min, auto) + room;
             return;
           }
-          const px = (c && resizable(c) ? widths.get(key) : undefined) ?? auto;
+          // a width the user set is kept as it is
+          const px = (c && resizable(c) ? widths.get(key) : undefined) ?? (auto && auto + room);
           col.style.inlineSize = px ? `${px}px` : "";
           if (!col.hidden) total += px;
         });
@@ -192,6 +210,7 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
             unlock();
             // columns collapsed by `responsive` are measured too: the result must not depend on what is collapsed now
             table.setAttribute("data-dg-measuring", "");
+            expandRoom = measureExpand();
             measured = new Map(headCells().map((th) => [keyOf(th), th.getBoundingClientRect().width]));
             table.removeAttribute("data-dg-measuring");
             paint();
