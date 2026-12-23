@@ -5,7 +5,7 @@ import { frag } from "../core/util";
 import { writeClipboard } from "../dom/clipboard";
 import { icons } from "../dom/icons";
 import type { BulkAction } from "./selection";
-import { buildSheet, decimalsOf, esc, formatDate, hasTime, type Cell, type Sheet, type SheetColumn } from "./export/values";
+import { buildSheet, esc, formatDate, hasTime, numberText, type Cell, type Sheet, type SheetColumn } from "./export/values";
 
 export interface CopyRowsMessages {
   label: string;
@@ -50,26 +50,28 @@ interface CopyFormat {
 
 const messagesFor = (locale: string, over?: Partial<CopyRowsMessages>): CopyRowsMessages => ({ ...(locale.startsWith("tr") ? tr : en), ...over });
 
-// text cells starting with these are prefixed with ' (spreadsheet formula injection); same expression as the CSV export
+// text cells starting with these are prefixed with ' (spreadsheet formula injection)
 const FORMULA = /^[=+\-@\t\r]/;
+// "+" followed only by digits, spaces and brackets is a phone number: it has nothing to run
+const PHONE = /^\+[\d ()]+$/;
 
 function cellText(v: Cell, col: SheetColumn | undefined, f: CopyFormat): string {
   if (v == null) return "";
-  if (typeof v === "number") {
-    const dec = col && (col.type === "number" || col.type === "money") ? decimalsOf(col.format) : undefined;
-    return (dec !== undefined ? v.toFixed(dec) : String(v)).replace(".", f.decimal);
-  }
+  if (typeof v === "number") return numberText(v, col).replace(".", f.decimal);
   if (typeof v === "boolean") return v ? f.yes : f.no;
   if (v instanceof Date) return formatDate(v, hasTime(col?.format, v), f.locale);
   // one grid row is one sheet row; the guard looks at the cleaned text ("\n=1" must not slip through)
   const s = v.replace(/[\t\r\n]+/g, " ").trim();
-  return FORMULA.test(s) ? `'${s}` : s;
+  return FORMULA.test(s) && !PHONE.test(s) ? `'${s}` : s;
 }
+
+// a field starting with a quote is read as a quoted one and would swallow the following cells
+const tsvField = (s: string): string => (s.startsWith('"') ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** Tab-separated lines (CRLF between rows). */
 export function rowsToTsv(sheet: Sheet, f: CopyFormat): string {
-  const lines = sheet.rows.map((r) => sheet.columns.map((c, i) => cellText(r[i] ?? null, c, f)).join("\t"));
-  if (f.header) lines.unshift(sheet.columns.map((c) => cellText(c.title, undefined, f)).join("\t"));
+  const lines = sheet.rows.map((r) => sheet.columns.map((c, i) => tsvField(cellText(r[i] ?? null, c, f))).join("\t"));
+  if (f.header) lines.unshift(sheet.columns.map((c) => tsvField(cellText(c.title, undefined, f))).join("\t"));
   return lines.join("\r\n");
 }
 

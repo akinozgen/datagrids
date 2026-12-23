@@ -1,7 +1,7 @@
 // Zero-dependency XLSX writer: one sheet, inline strings, real numbers,
 // number/money/date formats, bold + frozen header, autoFilter, content-based widths, optional footer.
 import type { Cell, Sheet, SheetColumn } from "./values";
-import { decimalsOf, esc, hasTime, suffixOf } from "./values";
+import { decimalsOf, esc, hasTime, optionalPlaces, suffixOf } from "./values";
 import { zip } from "./zip";
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -91,7 +91,11 @@ function cellXml(ref: string, v: Cell, col: SheetColumn, st: Styles, bold: boole
     return `<c r="${ref}" s="${st.get(f, bold, true)}"><v>${serial(v)}</v></c>`;
   }
   if (typeof v === "number") {
-    const s = st.get(isNumType(col) ? col.format : undefined, bold);
+    let f = isNumType(col) ? col.format : undefined;
+    // optional places: a value that shows as whole would end in a bare separator ("13.")
+    const places = optionalPlaces(f);
+    if (places && Math.abs(v - Math.round(v)) < 0.5 / 10 ** places) f = f!.replace(/\.#+/, "");
+    const s = st.get(f, bold);
     return `<c r="${ref}"${s ? ` s="${s}"` : ""}><v>${v}</v></c>`;
   }
   if (typeof v === "boolean") {
@@ -109,8 +113,11 @@ function widthOf(v: Cell, col: SheetColumn): number {
   if (v instanceof Date) return hasTime(col.format, v) ? 16 : 10;
   if (typeof v === "number") {
     if (!isNumType(col)) return String(v).length;
-    const dec = decimalsOf(col.format) ?? 0;
-    const digits = String(Math.trunc(Math.abs(v))).length;
+    const places = optionalPlaces(col.format);
+    // optional places: as wide as what the format will show for this value
+    const [int = "", frac = ""] = places ? Math.abs(v).toFixed(places).replace(/\.?0+$/, "").split(".") : [String(Math.trunc(Math.abs(v)))];
+    const dec = places ? frac.length : decimalsOf(col.format) ?? 0;
+    const digits = int.length;
     const suf = suffixOf(col.format);
     return digits + Math.floor((digits - 1) / 3) + (dec ? dec + 1 : 0) + (v < 0 ? 1 : 0) + (suf ? suf.length + 1 : 0);
   }

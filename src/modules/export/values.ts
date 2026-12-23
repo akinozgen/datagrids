@@ -152,9 +152,12 @@ export function gridMode(grid: DatagridApi): "client" | "server" {
 
 /* ---------- display formatting (print, CSV dates) ---------- */
 
-/** Decimal places of a number format (`#,##0.00 "₺"` → 2), or undefined. */
+/** Places of an optional-decimals format (`#,##0.##` → 2), else 0. */
+export const optionalPlaces = (format: string | undefined): number => format?.replace(/"[^"]*"/g, "").match(/\.(#+)/)?.[1]!.length ?? 0;
+
+/** Decimal places of a number format (`#,##0.00 "₺"` → 2); undefined when the format fixes none (`#,##0.##`). */
 export function decimalsOf(format: string | undefined): number | undefined {
-  if (!format) return undefined;
+  if (!format || optionalPlaces(format)) return undefined;
   const m = format.match(/\.(0+)/);
   return m ? m[1]!.length : /0/.test(format) ? 0 : undefined;
 }
@@ -163,6 +166,17 @@ export function decimalsOf(format: string | undefined): number | undefined {
 export function suffixOf(format: string | undefined): string {
   const m = format?.match(/"([^"]*)"/);
   return m ? m[1]! : "";
+}
+
+const plain = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 15 });
+
+/** A number of a text export: fixed places of its format; optional places keep the value, without float noise. */
+export function numberText(v: number, col: SheetColumn | undefined): string {
+  if (!col || (col.type !== "number" && col.type !== "money")) return String(v);
+  const dec = decimalsOf(col.format);
+  if (dec !== undefined) return v.toFixed(dec);
+  if (!optionalPlaces(col.format)) return String(v);
+  return Number.isInteger(v) ? v.toFixed(0) : plain.format(v);
 }
 
 export const hasTime = (format: string | undefined, d: Date): boolean =>
@@ -185,9 +199,12 @@ export function displayCell(v: Cell, col: SheetColumn, locale: string, yes: stri
   if (v instanceof Date) return formatDate(v, hasTime(col.format, v), locale);
   if (typeof v === "number") {
     const dec = decimalsOf(col.format);
+    // optional places: nothing is rounded away (15 digits hide float noise)
+    const places: Intl.NumberFormatOptions = !optionalPlaces(col.format)
+      ? { minimumFractionDigits: dec ?? 0, maximumFractionDigits: dec ?? 6 }
+      : Number.isInteger(v) ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 15 };
     const s = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: dec ?? 0,
-      maximumFractionDigits: dec ?? 6,
+      ...places,
       useGrouping: col.type === "number" || col.type === "money" || col.format !== undefined,
     }).format(v);
     const suf = suffixOf(col.format);

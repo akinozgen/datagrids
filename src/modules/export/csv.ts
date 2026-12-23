@@ -1,7 +1,7 @@
 // csv(): RFC 4180 CSV export with BOM, locale delimiter and formula-injection guard.
 import type { ModuleDef } from "../../core/types";
 import { addMenuItem, collect, exportIcons, exportMessages, runExport, type ExportOptions } from "./menu";
-import { decimalsOf, fileName, formatDate, hasTime, saveBlob, type Cell, type Sheet, type SheetColumn } from "./values";
+import { fileName, formatDate, hasTime, numberText, saveBlob, type Cell, type Sheet, type SheetColumn } from "./values";
 
 export interface CsvOptions extends ExportOptions {
   filename?: string | (() => string);
@@ -33,10 +33,8 @@ const FORMULA = /^[=+\-@\t\r]/;
 function field(v: Cell, col: SheetColumn | undefined, f: CsvFormat): string {
   let s: string;
   if (v == null) return "";
-  if (typeof v === "number") {
-    const dec = col && (col.type === "number" || col.type === "money") ? decimalsOf(col.format) : undefined;
-    s = (dec !== undefined ? v.toFixed(dec) : String(v)).replace(".", f.decimal);
-  } else if (typeof v === "boolean") s = v ? f.yes : f.no;
+  if (typeof v === "number") s = numberText(v, col).replace(".", f.decimal);
+  else if (typeof v === "boolean") s = v ? f.yes : f.no;
   else if (v instanceof Date) s = formatDate(v, hasTime(col?.format, v), f.locale);
   else s = FORMULA.test(v) ? `'${v}` : v;
   return s.includes(f.delimiter) || /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

@@ -56,11 +56,11 @@ describe("relative dates", () => {
     expect(tr(-44)).toBe("şimdi");
     expect(tr(45)).toBe("1 dakika önce");
     expect(tr(59.6 * 60)).toBe("1 saat önce");
-    expect(tr(23.6 * 3600)).toBe("dün");
+    expect(tr(23.6 * 3600)).toBe("24 saat önce");
     expect(tr(29 * DAY)).toBe("29 gün önce");
-    expect(tr(30 * DAY)).toBe("geçen ay");
+    expect(tr(30 * DAY)).toBe("1 ay önce");
     expect(tr(335 * DAY)).toBe("11 ay önce");
-    expect(tr(365 * DAY)).toBe("geçen yıl");
+    expect(tr(365 * DAY)).toBe("1 yıl önce");
     expect(tr(730 * DAY)).toBe("2 yıl önce");
     expect(tr(-3 * DAY)).toBe("3 gün sonra");
     expect(column.relativeTime(ago(-2 * 3600), "en", NOW)).toBe("in 2 hours");

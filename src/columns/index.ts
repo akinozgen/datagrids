@@ -70,7 +70,8 @@ export function number<R = Row>(key: string, o: NumberOpts<R> = {}): ColumnDef<R
     align: "end",
     compare: (a, b) => numCompare(read(a), read(b)),
     exportType: "number",
-    exportFormat: decimals ? `#,##0.${"0".repeat(decimals)}` : "#,##0",
+    // without `decimals` the value keeps its fraction ("#,##0.##" rounds nothing in the text exports)
+    exportFormat: decimals === undefined ? "#,##0.##" : decimals ? `#,##0.${"0".repeat(decimals)}` : "#,##0",
     exportValue: (row) => read(getPath(row, rest.data ?? key)),
     render: (v, _row, ctx) => {
       const n = read(v);
@@ -161,10 +162,14 @@ export function parseDate(v: unknown, source: "iso" | "local" | "dmy" = "iso"): 
 }
 
 const relFmt = perLocale((l) => new Intl.RelativeTimeFormat(l, { numeric: "auto" }));
+// months and years as counts: "1 ay önce", not "geçen ay" for something 30 days old
+const relCount = perLocale((l) => new Intl.RelativeTimeFormat(l, { numeric: "always" }));
+/** the local calendar day as a number (no DST shifts) */
+const calendarDay = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
 /** halves round away from zero, the same for past and future */
 const round = (n: number) => Math.sign(n) * Math.round(Math.abs(n));
 
-/** "2 saat önce" / "in 3 days": by elapsed time, not by calendar day. "" for an invalid date. */
+/** "2 saat önce" / "in 3 days": elapsed time up to a day (or within one), then local calendar days. "" for an invalid date. */
 export function relativeTime(date: Date, locale: string, now: number = Date.now()): string {
   const s = (date.getTime() - now) / 1000;
   if (Number.isNaN(s)) return "";
@@ -172,13 +177,12 @@ export function relativeTime(date: Date, locale: string, now: number = Date.now(
   if (Math.abs(s) < 45) return f.format(0, "second");
   const min = round(s / 60);
   if (Math.abs(min) < 60) return f.format(min, "minute");
-  const hours = round(s / 3600);
-  if (Math.abs(hours) < 24) return f.format(hours, "hour");
-  const days = round(s / 86400);
+  const days = calendarDay(date) - calendarDay(new Date(now));
+  if (Math.abs(s) < 86400 || days === 0) return f.format(round(s / 3600), "hour");
   if (Math.abs(days) < 30) return f.format(days, "day");
   const months = round(days / 30.44);
-  if (Math.abs(months) < 12) return f.format(months, "month");
-  return f.format(round(days / 365.25), "year");
+  if (Math.abs(months) < 12) return relCount(locale).format(months, "month");
+  return relCount(locale).format(round(days / 365.25), "year");
 }
 
 /* one timer for every relative cell of the page; the state lives on the elements (copies included) */

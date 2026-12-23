@@ -15,6 +15,12 @@ function safe<T>(fn: () => T): T | null {
   }
 }
 
+function isPlainObject(v: unknown): boolean {
+  if (!v || typeof v !== "object") return false;
+  const p = Object.getPrototypeOf(v) as object | null;
+  return p === null || Object.getPrototypeOf(p) === null;
+}
+
 /** Text a `copy` column puts on the clipboard for a row ("" = nothing to copy). */
 export function copyTextOf(c: ResolvedColumn, row: Row, ctx: CellContext, mode: "text" | "html"): string {
   const copy = c.copy;
@@ -22,6 +28,8 @@ export function copyTextOf(c: ResolvedColumn, row: Row, ctx: CellContext, mode: 
   // a function returns ready text (`ctx.text` decodes fields): taken as is
   if (typeof copy === "function") return String(safe(() => copy(row, ctx)) ?? "").trim();
   const v = cellValue(c, row);
+  // a plain object has no text of its own ("[object Object]"); arrays and dates do
+  if (isPlainObject(v)) return "";
   const asHtml = c.html ?? (c.text ? false : mode === "html");
   return (asHtml && typeof v === "string" ? htmlToText(v) : cellText(v, mode)).trim();
 }

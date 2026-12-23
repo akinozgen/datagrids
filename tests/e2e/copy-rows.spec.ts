@@ -53,7 +53,7 @@ test("tabs and line breaks stay in one cell, formulas are guarded, leading zeros
   expect(rows).toHaveLength(5);
   for (const r of rows) expect(r).toHaveLength(6);
   expect(rows[0]![3]).toBe("'=TOPLA(A1)");
-  expect(rows[1]![2]).toBe("'+90 532 000 00 00");
+  expect(rows[1]![2]).toBe("+90 532 000 00 00");
   expect(rows[2]![3]).toBe("Yeşil Ot teslimi");
   expect(rows[3]![3]).toBe("Birinci satır ikinci satır");
   expect(rows[4]![0]).toBe("000123");

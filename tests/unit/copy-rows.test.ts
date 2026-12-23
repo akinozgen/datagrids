@@ -120,7 +120,7 @@ describe("copyRows() TSV", () => {
     const { sel, copy } = await make({ columns: [column.text("ad", { title: "=Ad" }), column.number("fark", { title: "Fark" })], data, pageSize: 20 });
     sel.select(data.map((r) => String(r.id)));
     await copy();
-    expect(lines(clip.got.text)).toEqual(["'=Ad\tFark", "'=1+1\t-5", "'+90 555\t-5", "'-komut\t-5", "'@SUM(A1)\t-5", "'=HYPERLINK(1)\t-5", "'=2\t-5", "'@x\t-5", "a=b\t-5"]);
+    expect(lines(clip.got.text)).toEqual(["'=Ad\tFark", "'=1+1\t-5", "+90 555\t-5", "'-komut\t-5", "'@SUM(A1)\t-5", "'=HYPERLINK(1)\t-5", "'=2\t-5", "'@x\t-5", "a=b\t-5"]);
     expect(clip.got.html).toContain(`>'=HYPERLINK(1)</td>`);
     expect(clip.got.html).toContain("<td>-5</td>");
     expect(clip.got.html).toContain("<th>'=Ad</th>");
