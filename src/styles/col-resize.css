@@ -36,27 +36,35 @@
   .dg-table > thead > tr > th:where(.dg-th-filterable[data-dg-resizable]):not(:has(> .dg-sort)) { padding-inline-end: calc(var(--dg-cell-pad-x) + 2.5 * var(--dg-u)); }
 }
 
+/* every rule below follows this grid's own child chain (and its sticky header copy): a grid nested in a cell keeps
+   its own layout */
+
 /* "" = locked by this module; in virtual mode (value "virtual") the core locks the layout itself */
-:where(.dg[data-dg-resized=""]) .dg-scroll > .dg-table { table-layout: fixed; inline-size: max(100%, var(--dg-_cols, 100%)); }
+:where(.dg[data-dg-resized=""] > .dg-frame) > .dg-scroll > .dg-table { table-layout: fixed; inline-size: max(100%, var(--dg-_cols, 100%)); }
 
 /* control columns are left alone: focus outlines and checkboxes must not be cut */
-:where(.dg[data-dg-resized]) .dg-table > :is(thead, tbody, tfoot) > tr:where(:not(.dg-state-row, .dg-detail-row)) > :is(td, th):where(:not([data-col="select"], [data-col="actions"], [data-col="handle"], [data-col="go"])) {
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll, .dg[data-dg-resized] > .dg-sticky-bar > .dg-sticky-inner) > .dg-table > :is(thead, tbody, tfoot) > tr:where(:not(.dg-state-row, .dg-detail-row)) > :is(td, th):where(:not([data-col="select"], [data-col="actions"], [data-col="handle"], [data-col="go"])) {
   overflow: hidden;
   text-overflow: ellipsis;
   overflow-wrap: normal;   /* a word too wide for the column is cut, not broken letter by letter */
 }
 /* copy / sub cells: the text is cut, the copy button stays; padding + margin leave room for focus outlines */
-:where(.dg[data-dg-resized]) .dg-cell-main > .dg-cell-value,
-:where(.dg[data-dg-resized]) .dg-cell > .dg-sub {
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td, .dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td > .dg-reorder-wrap) > .dg-cell > .dg-cell-main > .dg-cell-value,
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td, .dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td > .dg-reorder-wrap) > .dg-cell > .dg-sub {
   overflow: hidden;
   text-overflow: ellipsis;
   margin: -2px -3px;
   padding: 2px 3px;
 }
+/* a host menu open inside a cell must not be cut (the row's own expand button does not count). Separate rules: a
+   browser without :has() drops only these */
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll, .dg[data-dg-resized] > .dg-sticky-bar > .dg-sticky-inner) > .dg-table > :is(thead, tbody, tfoot) > tr > :is(td, th):where(:has([aria-expanded="true"]:not(.dg-expand))) { overflow: visible; }
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td, .dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td > .dg-reorder-wrap) > .dg-cell > .dg-cell-main > .dg-cell-value:where(:has([aria-expanded="true"])),
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td, .dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > tbody > tr > td > .dg-reorder-wrap) > .dg-cell > .dg-sub:where(:has([aria-expanded="true"])) { overflow: visible; }
 /* narrow header: the title is cut, the sort indicator stays */
-:where(.dg[data-dg-resized]) th[data-dg-resizable] > .dg-sort { min-inline-size: 0; }
-:where(.dg[data-dg-resized]) .dg-sort > .dg-sort-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-:where(.dg[data-dg-resized]) .dg-sort > svg { flex: none; }
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > thead > tr, .dg[data-dg-resized] > .dg-sticky-bar > .dg-sticky-inner > .dg-table > thead > tr) > th[data-dg-resizable] > .dg-sort { min-inline-size: 0; }
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > thead > tr > th, .dg[data-dg-resized] > .dg-sticky-bar > .dg-sticky-inner > .dg-table > thead > tr > th) > .dg-sort > .dg-sort-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dg[data-dg-resized] > .dg-frame > .dg-scroll > .dg-table > thead > tr > th, .dg[data-dg-resized] > .dg-sticky-bar > .dg-sticky-inner > .dg-table > thead > tr > th) > .dg-sort > svg { flex: none; }
 
 .dg:where([data-dg-resizing]) { cursor: col-resize; user-select: none; }
 .dg-sticky-bar .dg-col-resize { pointer-events: auto; }
