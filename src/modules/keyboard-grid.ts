@@ -107,7 +107,7 @@ export function keyboardGrid(opts: KeyboardGridOptions = {}): ModuleDef<"keyboar
         (e) => {
           const t = e.target as HTMLElement;
           if (!t.closest("thead, tbody") || t.closest(".dg-detail-row")) return;
-          if (t.matches(TYPING) && !["PageUp", "PageDown"].includes(e.key)) return;
+          if (t.matches(TYPING) && !["PageUp", "PageDown", "Tab"].includes(e.key)) return;
           const rtl = getComputedStyle(table).direction === "rtl";
           const rs = rows();
           const last = rs.length - 1;
@@ -128,6 +128,17 @@ export function keyboardGrid(opts: KeyboardGridOptions = {}): ModuleDef<"keyboar
               if (!ws.length) return;
               e.preventDefault();
               ws[0]!.focus();
+              return;
+            }
+            case "Tab": {
+              // inside a cell with several widgets Tab walks them; after the last one it leaves the grid as usual
+              const cell = t.closest<HTMLElement>("td, th");
+              if (!cell || t === cell || active !== cell) return;
+              const ws = widgets(cell);
+              const next = ws[ws.indexOf(t) + (e.shiftKey ? -1 : 1)];
+              if (!next || !ws.includes(t)) return;
+              e.preventDefault();
+              next.focus();
               return;
             }
             case "Escape": {
