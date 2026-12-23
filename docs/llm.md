@@ -167,6 +167,7 @@ matched by sequence, never by `draw`), `credentials:"same-origin"`, strips `quer
 | `rowReorder({ onEnd })` | `grid.rowReorder` | (`column` from `reorderColumn()` optional) | `onEnd(e)` saves (`e: { row, key, from, to, offset, prevKey, nextKey, rows }`; reject → revert), `handle` (column key), `orderKey`, `label(row)`, `messages`; events `beforeReorder` (cancelable), `reorder`, `reordererror` |
 | `autoRefresh()` | `grid.autoRefresh`: `running()`, `start()`, `stop()`, `tick()` | — | `every` (30000 ms, min 5000), `initial` (true), `toggle` (true: toolbar switch), `slot`, `order`, `messages` — silent reload keeping the page; skips hidden tabs, running loads, open panels, typing |
 | `filterPresets({ presets })` | `grid.filterPresets` | — | `presets: [{ id, label, values, default? }]`, `target` ("panel" \| "grid"), `label`, `slot`, `order`, `messages` — named filter sets |
+| `savedFilters()` | `grid.savedFilters`: `list()`, `active()`, `apply(id)`, `save(name,{id})`, `rename(id,name)`, `remove(id)`, `refresh()`, `open()`, `close()` | — (chained `.use()`: attach the data source before it) | `store { list, save, remove }` (sync/async; default localStorage), `key`, `include` (["search"]; add "sort"), `prepare(values, filter)`, `slot` ("start"), `order` (15), `messages` — user-named filter sets, record `{ id, name, values: { panel?, filters?, search?, sort? }, readonly? }`; control values at page load count as "no filter"; events `beforeFilterApply`, `filterapply`, `beforeFilterSave`, `filtersave`, `beforeFilterRemove`, `filterremove`, `filtererror` |
 | `multiSort()` | `grid.multiSort`: `toggle(key)` | — | `max` (3), `messages` — Shift+click / Shift+Enter adds a sort key, again flips, third time removes; rank badges; `laravelPaginator()` sends only the first key |
 | `columnFilters()` | — | — | `columns` (keys), `options` ({key:[{value,label}]}), `messages` |
 | `filterPanel({ fields })` | `grid.filterPanel`: `values()`, `raw()`, `set(patch,{reload})`, `reset()`, `apply()` | — | `fields: { param: "#sel" \| el \| { el, value, unchecked, format(v,el), subscribe(el,notify) } }`, `auto` (true), `debounce` (250) |
@@ -224,7 +225,7 @@ Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → regis
 |---|---|
 | `load()` | loads (used with `load:"manual"`) |
 | `reload({ keepPage?, silent? })` | default page 1; silent = no busy card |
-| `search(v?)`, `page(n?)`, `pageSize(n?)`, `sort(spec?)` | getters/setters; setters load |
+| `search(v?)`, `page(n?)`, `pageSize(n?)`, `sort(spec?)` | getters/setters; setters load; `search(v)` also replaces text still being typed in the search box |
 | `filters(patch?)` | `{ key: value \| [any of] \| { op, value } \| (v,row)=>bool \| null }`; non-column keys = page params (server) |
 | `query()` | `{ page, pageSize, sort, search, filters, columns, sortDefault, pristine }` |
 | `columns()`, `setColumns(defs)`, `setColumnVisible(key, bool)` | |

@@ -33,7 +33,7 @@ import { Datagrid, column, configure, find, reload, upgrade } from "@akinozgen17
 | `column` | namespace: `text`, `html`, `number`, `money`, `date`, `badge`, `link`, `phone`, `boolean`, `index`, `actions`, `select`; helpers `parseDate`, `parseBool` | [Column options](/reference/columns) |
 | `arraySource`, `domSource`, `fetchAll`, `customSource`, `sourceModule` | data source modules | [Data sources](/guide/data-sources) |
 | `serverSide`, `ssp`, `yajra`, `dgp`, `laravelPaginator` | server source and protocols | [Server protocols](/guide/server-protocols) |
-| `stateSave`, `colVis`, `colReorder`, `columnFilters`, `filterPanel`, `filterPresets`, `urlSync`, `softDeletes`, `actions`, `selection`, `excel`, `csv`, `print`, `footer`, `metaBind`, `responsive`, `lazyColumns`, `stickyHeader`, `keyboardGrid`, `rowReorder`, `multiSort`, `autoRefresh` | feature modules | [Modules](/modules/) |
+| `stateSave`, `colVis`, `colReorder`, `columnFilters`, `filterPanel`, `filterPresets`, `savedFilters`, `urlSync`, `softDeletes`, `actions`, `selection`, `excel`, `csv`, `print`, `footer`, `metaBind`, `responsive`, `lazyColumns`, `stickyHeader`, `keyboardGrid`, `rowReorder`, `multiSort`, `autoRefresh` | feature modules | [Modules](/modules/) |
 | `reorderColumn`, `REORDER_KEY` | the drag-handle column for `rowReorder()` and its key (`"__reorder"`) | [rowReorder](/modules/row-reorder) |
 | `button` | namespace: `reload`, `resetState`, `custom`, `group` | [Buttons](/modules/buttons) |
 | `configure`, `config` | global defaults | [below](#configure) |

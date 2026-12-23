@@ -82,6 +82,7 @@ Built-in toolbar orders, to place your item between them:
 |---|---|---|
 | `start` | `0` | search box |
 | `start` | `10` | column menu (`colVis`) |
+| `start` | `15` | saved filters (`savedFilters`) |
 | `start` | `20` | reload button |
 | `start` | `30` | reset button |
 | `start` | `40` | export menu (`excel`, `csv`, `print`) |

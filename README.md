@@ -76,6 +76,7 @@ tokens alone.
 | `lazyColumns()` | expensive server columns requested only while visible |
 | `stickyHeader()` · `keyboardGrid()` · `rowReorder({ onEnd })` | page-level sticky header · opt-in arrow-key grid navigation · drag/keyboard row ordering |
 | `filterPresets({ presets })` · `autoRefresh()` · `multiSort()` | named filter sets · silent periodic reload · Shift+click multi-column sort |
+| `savedFilters()` | filter sets people save and reuse (localStorage or your own store) |
 | `columnFilters()` · `filterPanel({ fields })` · `urlSync()` | typed header filters · external filter forms · shareable URLs |
 | `selection()` | persistent selection, "select all matching", bulk bar |
 | `actions({ items })` | row actions: inline buttons or a menu, permissions, confirm dialog |

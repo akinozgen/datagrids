@@ -183,4 +183,4 @@ submit handler.
 
 ## Related
 
-- [columnFilters](/modules/column-filters) · [urlSync](/modules/url-sync) · [Recipe: filter panel](/recipes/filter-panel)
+- [columnFilters](/modules/column-filters) · [urlSync](/modules/url-sync) · [savedFilters](/modules/saved-filters) · [Recipe: filter panel](/recipes/filter-panel)

@@ -46,6 +46,7 @@ Each module's API is added to the grid under the name in the "Grid API" column
 | [lazyColumns](/modules/lazy-columns) | `lazyColumns()` | Request costly columns only when visible | `lazyColumns` | request |
 | [stickyHeader](/modules/sticky-header) | `stickyHeader()` | Header stays visible while the page scrolls | `stickyHeader` | lifecycle |
 | [filterPresets](/modules/filter-presets) | `filterPresets()` | Named filter chips | `filterPresets` | filters, toolbar, state |
+| [savedFilters](/modules/saved-filters) | `savedFilters()` | Named filter sets people save and reuse | `savedFilters` | toolbar, filters |
 | [autoRefresh](/modules/auto-refresh) | `autoRefresh()` | Silent reload on an interval | `autoRefresh` | toolbar, lifecycle |
 | [softDeletes](/modules/soft-deletes) | `softDeletes()` | "Show deleted" toggle | `softDeletes` | request, row, toolbar |
 | [actions](/modules/actions) | `actions()` | Row buttons and `⋯` menu | `actions` | row |
@@ -74,13 +75,13 @@ too, with exactly one per grid — see [Data sources](/guide/data-sources).
 ### Toolbar order
 
 Toolbar modules place themselves in a named slot with an `order` (lower first). colVis, the
-`button.*` modules, softDeletes, autoRefresh and filterPresets accept `slot` and `order` to move
+`button.*` modules, softDeletes, autoRefresh, filterPresets and savedFilters accept `slot` and `order` to move
 them. The shared Export menu (`start`, 40) moves with `slot` / `order` on the first export module
 attached (`excel({ slot: "end" })`); the column filter chips (`filters`, 100) have a fixed place.
 
 | Slot | Default contents (order) |
 |---|---|
-| `start` | search box (0) · colVis (10) · button.reload (20) · button.resetState (30) · Export menu (40) · button.custom (50) · button.group (60) |
+| `start` | search box (0) · colVis (10) · savedFilters (15) · button.reload (20) · button.resetState (30) · Export menu (40) · button.custom (50) · button.group (60) |
 | `end` | autoRefresh (−20) · softDeletes (−10) · record count (`count: true`, 0) |
 | `filters` | filterPresets (−20) · columnFilters chips (100) |
 

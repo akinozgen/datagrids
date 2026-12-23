@@ -144,7 +144,7 @@ Names are DataTables 1.10's. Where 2.x / 3.x use a different name, it follows as
 | ColumnControl extension (2.3+) | `columnFilters()` | Sends ColumnControl's wire format to yajra |
 | `rowReorder` | `rowReorder({ onEnd })` + `reorderColumn()` | Drag or keyboard; `onEnd` saves the order, a rejection reverts it |
 | `keys` (KeyTable) | `keyboardGrid()` | APG grid navigation: one tab stop, arrow keys between cells |
-| Saved search presets (SearchBuilder / StateRestore style) | `filterPresets({ presets })` | Named filter sets in the toolbar |
+| Saved search presets (SearchBuilder / StateRestore style) | `filterPresets({ presets })` · `savedFilters()` | Sets you define in code → `filterPresets`; sets users save themselves → `savedFilters` |
 | `setInterval(() => table.ajax.reload(null, false), …)` | `autoRefresh({ every })` | Silent reload that keeps the page; pauses while the tab is hidden or the user is busy |
 | `rowGroup`, `searchPanes`, `searchBuilder`, child rows | — | Not in v1 |
 | `orderCellsTop` with a filter row | — | Not in v1; use `columnFilters()` |

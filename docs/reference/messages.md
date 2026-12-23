@@ -169,6 +169,39 @@ least, `lt` less than, `lte` at most, `between` between, `in` is any of, `notIn`
 `contains` contains, `notContains` does not contain, `starts` starts with, `ends` ends with, `empty`
 is empty, `notEmpty` is not empty. Override the whole `ops` object when you change it.
 
+### savedFilters
+
+| Key | English (example output) |
+|---|---|
+| `button` | Saved filters |
+| `hint` | Save the current filters and reuse them |
+| `empty` | No saved filters yet. |
+| `loadFailed` | Couldn't load saved filters. |
+| `save` | Save current filters… |
+| `nothingToSave` | There are no filters to save. Apply a filter first. |
+| `update(name)` | Update “Open tasks” |
+| `nameLabel` | Filter name |
+| `namePlaceholder` | e.g. Open tasks |
+| `submit` | Save |
+| `overwrite` | Replace |
+| `rename(name)` | Rename: Open tasks |
+| `remove(name)` | Delete: Open tasks |
+| `removeConfirm(name)` | Delete the saved filter “Open tasks”? |
+| `removeLabel` | Delete |
+| `readonly` | Read-only |
+| `modified` | modified |
+| `nameRequired` | Enter a name. |
+| `nameExists(name)` | A saved filter named “Open tasks” already exists. Save again to replace it. |
+| `nameTaken(name)` | The name “Open tasks” is already in use. |
+| `failed` | That didn't work. Try again. |
+| `storageFailed` | Browser storage isn't available, so the filter wasn't saved. |
+| `applied(name)` | Saved filter applied: Open tasks |
+| `saved(name)` | Filter saved: Open tasks |
+| `renamed(name)` | Renamed to Open tasks |
+| `removed(name)` | Saved filter deleted: Open tasks |
+
+The popover also uses the core's `loading`, `retry` and `confirmCancel` messages.
+
 ### selection
 
 | Key | English (example output) |

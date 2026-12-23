@@ -46,7 +46,7 @@ Each setter returns the current value, so calling it without an argument reads i
 | `filters(patch?)` | `Readonly<Record<string, unknown>>` | Merges `patch` into the filters (`null`, `""` or `[]` removes a key), goes to page 1 and loads. See [Filters](#filters). |
 | `query()` | `Query` | The current request payload, see [Query](#query). |
 | `status()` | `GridStatus` | Loading status, totals and the last error, see [GridStatus](#gridstatus). |
-| `batch(fn)` | `void` | Runs `fn` with loads and sort announcements suppressed, so several setters don't each fire a request. Nothing loads afterwards on its own: call `reload()` once `fn` returns. |
+| `batch(fn)` | `void` | Runs `fn` with loads and sort announcements suppressed, so several setters don't each fire a request; client-side filter changes are held too. Nothing loads afterwards on its own: call `reload()` once `fn` returns. |
 | `stateContributions()` | `ReadonlyArray<StateContribution>` | Parts registered with `ctx.state()` by modules (what `stateSave` persists). |
 
 ### Filters
@@ -189,6 +189,7 @@ returns the typed API.
 | [`multiSort()`](/modules/multi-sort) | `grid.multiSort` | `toggle(key)` |
 | [`autoRefresh()`](/modules/auto-refresh) | `grid.autoRefresh` | `running()`, `start()`, `stop()`, `tick()` |
 | [`filterPresets()`](/modules/filter-presets) | `grid.filterPresets` | `active()` → id of the matching preset or `null`, `apply(id, { reload? })` |
+| [`savedFilters()`](/modules/saved-filters) | `grid.savedFilters` | `list()`, `active()` → `{ id, modified }` or `null`, `apply(id)`, `save(name, { id? })`, `rename(id, name)`, `remove(id)`, `refresh()`, `open()`, `close()` |
 | [`metaBind()`](/modules/meta-bind) | `grid.metaBind` | `refresh()` |
 | [`footer()`](/modules/footer) | `grid.footer` | `values()`, `refresh()` |
 | [`button.reload()`](/modules/buttons) | `grid.reloadButton` | `el` (the button) |

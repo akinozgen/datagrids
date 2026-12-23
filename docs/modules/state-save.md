@@ -129,5 +129,5 @@ extra sort or page announcements.
 
 ## Related
 
-- [button.resetState](/modules/buttons#button-resetstate) · [colVis](/modules/colvis) · [urlSync](/modules/url-sync)
+- [button.resetState](/modules/buttons#button-resetstate) · [colVis](/modules/colvis) · [urlSync](/modules/url-sync) · [savedFilters](/modules/saved-filters)
 - [Writing a module](/reference/modules) — contributing to the state pipeline

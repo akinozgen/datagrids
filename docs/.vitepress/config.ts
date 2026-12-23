@@ -61,6 +61,7 @@ const modules: DefaultTheme.SidebarItem[] = [
       { text: "lazyColumns", link: "/modules/lazy-columns" },
       { text: "stickyHeader", link: "/modules/sticky-header" },
       { text: "filterPresets", link: "/modules/filter-presets" },
+      { text: "savedFilters", link: "/modules/saved-filters" },
       { text: "autoRefresh", link: "/modules/auto-refresh" },
       { text: "multiSort", link: "/modules/multi-sort" },
       { text: "columnFilters", link: "/modules/column-filters" },

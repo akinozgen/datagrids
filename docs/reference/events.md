@@ -51,6 +51,13 @@ off(); // unsubscribe
 | `beforeReorder` | [rowReorder](/modules/row-reorder) | `{ row, key, from, to, offset, prevKey, nextKey, rows, cancel() }` | yes | A row was dropped (drag or keyboard), before `onEnd` runs. Cancelling puts the row back. |
 | `reorder` | [rowReorder](/modules/row-reorder) | `{ row, key, from, to, offset, prevKey, nextKey, rows }` | — | `onEnd` resolved; the new order stays. `from` / `to` are page-local; `offset + index` is the absolute position. |
 | `reordererror` | [rowReorder](/modules/row-reorder) | the same + `error` | — | `onEnd` rejected; the row went back to its place. |
+| `beforeFilterApply` | [savedFilters](/modules/saved-filters) | `{ filter, values, cancel() }` | yes | Before a saved filter is applied. `values` is a copy you may edit. |
+| `filterapply` | [savedFilters](/modules/saved-filters) | `{ filter }` | — | The saved values were written and the load started. |
+| `beforeFilterSave` | [savedFilters](/modules/saved-filters) | `{ filter, cancel() }` | yes | Before `store.save` (new, update, rename). `filter` has no `id` when new. |
+| `filtersave` | [savedFilters](/modules/saved-filters) | `{ filter, created }` | — | The store saved the filter. |
+| `beforeFilterRemove` | [savedFilters](/modules/saved-filters) | `{ filter, cancel() }` | yes | Before `store.remove`; from the popover, after the confirm dialog. |
+| `filterremove` | [savedFilters](/modules/saved-filters) | `{ filter }` | — | The record was deleted. |
+| `filtererror` | [savedFilters](/modules/saved-filters) | `{ op, error, filter? }` | — | `list`, `save`, `remove` or `apply` failed. |
 | `collapse` | [responsive](/modules/responsive) | `{ columns }` | — | The set of collapsed columns changed (after a resize or a column change). `columns` are their keys. |
 | `window` | core | `{}` | — | Virtual mode only: a new window of rows was drawn while scrolling (rows are re-inserted, so focus inside them is lost). |
 | `beforePrint` | [print](/modules/export) | `{ document, window, cancel() }` | yes | The print document is ready in a hidden frame, before the browser's print dialog. Decorate `document`, or cancel to skip the dialog. |

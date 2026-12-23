@@ -44,6 +44,7 @@ Key facts:
 - [keyboardGrid](https://akinozgen.github.io/datagrids/modules/keyboard-grid.md)
 - [rowReorder](https://akinozgen.github.io/datagrids/modules/row-reorder.md)
 - [filterPresets](https://akinozgen.github.io/datagrids/modules/filter-presets.md)
+- [savedFilters](https://akinozgen.github.io/datagrids/modules/saved-filters.md)
 - [autoRefresh](https://akinozgen.github.io/datagrids/modules/auto-refresh.md)
 - [multiSort](https://akinozgen.github.io/datagrids/modules/multi-sort.md)
 - [columnFilters](https://akinozgen.github.io/datagrids/modules/column-filters.md)
