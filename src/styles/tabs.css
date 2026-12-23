@@ -20,7 +20,7 @@
   gap: calc(0.375 * var(--dg-u));
   min-block-size: calc(var(--dg-control-h) - 0.375 * var(--dg-u));
   padding-inline: calc(0.75 * var(--dg-u));
-  border: 1px solid transparent;
+  border: 1px solid var(--dg-border);   /* an unpressed tab reads as a button too */
   border-radius: var(--dg-radius-sm);
   background: transparent;
   font-weight: var(--dg-weight-medium);
@@ -30,7 +30,7 @@
 .dg-tab:hover { background: color-mix(in oklab, var(--dg-fg) 7%, var(--dg-muted)); }
 .dg-tab[aria-pressed="true"] {
   background: var(--dg-bg);
-  border-color: var(--dg-border);
+  border-color: var(--dg-border-strong);
   box-shadow: inset 0 -2px 0 var(--dg-accent-solid), var(--dg-shadow-xs);
   font-weight: var(--dg-weight-strong);
 }
@@ -43,6 +43,8 @@
 .dg-tab[data-tone="bad"]    { --dg-_t: var(--dg-tone-bad); }
 .dg-tab[data-tone="muted"]  { --dg-_t: var(--dg-muted-fg); }
 .dg-tab[data-tone="accent"] { --dg-_t: var(--dg-accent-solid); }
+/* a Latin label keeps its punctuation in place in an RTL page */
+.dg-tab-label { unicode-bidi: plaintext; }
 .dg-tab-count {
   min-inline-size: calc(1.25 * var(--dg-u));
   padding: 0 calc(0.375 * var(--dg-u));

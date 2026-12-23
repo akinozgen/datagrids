@@ -1,7 +1,12 @@
 /* ---------- CHANGE FLASH (flashChanges) ----------
    The keyframe has no `to`: the cell fades back to its own background (zebra, tone, selection). The outline
    marks the change without relying on colour. */
-.dg { --dg-_flash: color-mix(in oklab, var(--dg-accent-solid) 22%, var(--dg-bg)); }
+.dg {
+  --dg-_flash: color-mix(in oklab, var(--dg-accent-solid) 22%, var(--dg-bg));
+  /* muted text and links move toward the text colour while their cell is tinted (4.5:1) */
+  --dg-_flash-muted: color-mix(in oklab, var(--dg-muted-fg) 70%, var(--dg-fg));
+  --dg-_flash-ink: color-mix(in oklab, var(--dg-accent-ink) 75%, var(--dg-fg));
+}
 
 @keyframes dg-flash {
   from { background-color: var(--dg-_flash); }
@@ -12,6 +17,8 @@
   animation: dg-flash var(--dg-_flash-dur, 1.6s) var(--dg-ease-out);
   outline: 1px solid color-mix(in oklab, var(--dg-accent-solid) 55%, transparent);
   outline-offset: -1px;
+  --dg-muted-fg: var(--dg-_flash-muted);
+  --dg-accent-ink: var(--dg-_flash-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -24,5 +31,5 @@
 
 @media (forced-colors: active) {
   .dg-table > tbody > tr > td:where([data-dg-flash]),
-  .dg-table > tbody > tr:where([data-dg-flash]) > td { outline-color: Highlight; }
+  .dg-table > tbody > tr:where([data-dg-flash]) > td { outline: 2px solid Highlight; outline-offset: -2px; }
 }

@@ -46,6 +46,9 @@
 .dg-switch:where([aria-disabled="true"]) { opacity: 0.5; cursor: not-allowed; }
 .dg-switch:where([aria-busy="true"]) { opacity: 0.6; cursor: progress; }
 
+/* one width for both words, so the switches of a column stay in line */
+.dg-switch-text { min-inline-size: 6ch; text-align: start; }
+
 /* two classes: wins over `.dg-select` wherever this file lands in the bundle */
 .dg-select.dg-cell-select {
   block-size: var(--dg-cell-btn-h);
