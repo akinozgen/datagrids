@@ -523,6 +523,9 @@ table.dg-table {
 .dg-table > tbody > tr:where([data-tone="bad"])  { --dg-_tone-bg: var(--dg-row-bad); }
 .dg-table > tbody > tr:where([data-tone="info"]) { --dg-_tone-bg: var(--dg-row-info); }
 .dg-table > tbody > tr:where([data-tone="muted"]) { --dg-_tone-bg: var(--dg-bg); }
+/* secondary text keeps 4.5:1 on the tinted rows (and its chips on a muted one) */
+.dg { --dg-_tone-muted: color-mix(in oklab, var(--dg-muted-fg) 88%, var(--dg-fg)); }
+.dg-table > tbody > tr:where([data-tone="ok"], [data-tone="warn"], [data-tone="bad"], [data-tone="info"], [data-tone="muted"]) { --dg-muted-fg: var(--dg-_tone-muted); }
 .dg-table > tbody > tr:where([data-tone="muted"]) > :is(td, th) { color: var(--dg-muted-fg); }
 
 .dg-table > tbody > tr:where(:last-child) { --dg-_sep: transparent; }
