@@ -27,6 +27,10 @@ describe("module factories carry a stable moduleName", () => {
     ["autoRefresh", () => dg.autoRefresh() as never],
     ["multiSort", () => dg.multiSort() as never],
     ["savedFilters", () => dg.savedFilters() as never],
+    ["colResize", () => dg.colResize() as never],
+    ["tabs", () => dg.tabs({ tabs: [] }) as never],
+    ["flashChanges", () => dg.flashChanges() as never],
+    ["filterChips", () => dg.filterChips() as never],
   ];
   for (const [fn, make] of samples) {
     it(fn, () => {

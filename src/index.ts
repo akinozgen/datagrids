@@ -6,6 +6,7 @@ import type { DatagridOptions, ModuleInput } from "./core/types";
 
 export { Datagrid } from "./datagrids";
 export * as column from "./columns/all";
+export type { EditContext, EditMessages, EditOptions, ToggleOpts, ChoiceOption, ChoiceOpts } from "./columns/edit";
 export { arraySource, domSource, customSource, sourceModule, fetchAll, type FetchAllOptions } from "./data/sources";
 export { serverSide, ssp, yajra, dgp, laravelPaginator, type Protocol, type ServerSideOptions, type SspOptions, type DgpOptions, type PaginatorOptions } from "./data/server";
 export { en, tr, type Messages } from "./core/i18n";
@@ -73,7 +74,9 @@ export function upgrade(root: ParentNode = document): Datagrid[] {
 export const VERSION = "0.2.0";
 export { config };
 export { columnFilters, type ColumnFilterValue, type FilterOp } from "./modules/column-filters";
-export { filterPanel } from "./modules/filter-panel";
+export { filterPanel, type FieldValue, type FilterField, type FilterFieldState, type FilterPanelApi, type FilterPanelOptions } from "./modules/filter-panel";
+export { filterChips, type FilterChip, type FilterChipsApi, type FilterChipsGroup, type FilterChipsMessages, type FilterChipsOptions } from "./modules/filter-chips";
+export { toolbarItem, type ToolbarItemOptions } from "./modules/toolbar-item";
 export { urlSync } from "./modules/url-sync";
 export { softDeletes } from "./modules/soft-deletes";
 export { metaBind } from "./modules/meta-bind";
@@ -87,4 +90,8 @@ export { rowReorder, reorderColumn, REORDER_KEY, type RowReorderOptions, type Ro
 export { multiSort, type MultiSortApi, type MultiSortOptions } from "./modules/multi-sort";
 export { autoRefresh, type AutoRefreshApi, type AutoRefreshOptions } from "./modules/auto-refresh";
 export { filterPresets, type FilterPresetsOptions, type FilterPresetsApi, type FilterPreset } from "./modules/filter-presets";
+export { tabs, type TabsApi, type TabsOptions, type TabsMessages, type TabItem } from "./modules/filter-presets";
+export { flashChanges, type FlashChangesApi, type FlashChangesOptions } from "./modules/flash-changes";
+export { colResize, type ColResizeApi, type ColResizeMessages, type ColResizeOptions } from "./modules/col-resize";
+export { copyRows, copyRowsToClipboard, type CopyRowsOptions, type CopyRowsMessages } from "./modules/copy-rows";
 export { savedFilters, type SavedFiltersApi, type SavedFiltersOptions, type SavedFiltersStore, type SavedFiltersStoreContext, type SavedFiltersMessages } from "./modules/saved-filters";
