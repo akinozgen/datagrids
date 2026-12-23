@@ -1,11 +1,16 @@
 // Yenilikler: son sürümdeki her değişiklik için canlı bir örnek; sayfanın en üstünde durur.
+import "@/styles/cell-edit.css";
+import "@/styles/col-resize.css";
+import "@/styles/flash-changes.css";
 import "@/styles/saved-filters.css";
-import { Datagrid, actions, arraySource, column, columnFilters, reorderColumn, rowReorder, savedFilters, selection, serverSide, yajra } from "@/index";
+import "@/styles/selection.css";
+import "@/styles/tabs.css";
+import { Datagrid, actions, arraySource, colResize, column, columnFilters, copyRows, flashChanges, reorderColumn, rowReorder, savedFilters, selection, serverSide, tabs, yajra } from "@/index";
 import type { Row } from "@/index";
 import { durumLabels, durumTones, people } from "../data";
 import { log, table, tools } from "../shared";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 /** One JSON response, as a server would send it. */
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -30,6 +35,130 @@ interface News {
 }
 
 const items: News[] = [
+  {
+    id: "yeni-hucreler",
+    title: "Daha çok şey anlatan hücreler (0.3.0)",
+    lead: "Değerin yanında kopyala düğmesi, altında soluk ikinci satır, uzun metni iki satırda kesme, “3 dakika önce” gibi kendini güncelleyen zaman ve ilerleme çubuğu.",
+    build(card) {
+      const t = table(card, "n-hucreler");
+      const write = log(card);
+      const rows = people(8, 31).map((p, i) => ({
+        ...p,
+        kullanim: [42, 86, 97, 112, 10, 65, 80, 55][i]!,
+        tarih: new Date(Date.now() - [3, 125, 1560, 4500][i % 4]! * 60_000).toISOString(),
+      })) as unknown as Row[];
+      const g = new Datagrid(t, {
+        name: "n-hucreler",
+        label: "Hücre seçenekleri örneği",
+        pageSize: 4,
+        columns: [
+          column.text("ad", { title: "Personel", sub: "birim" }),
+          column.phone("telefon", { title: "Telefon", copy: true }),
+          column.text("gorev", { title: "Görev", clamp: 2 }),
+          column.date("tarih", { title: "Güncelleme", relative: true }),
+          column.progress("kullanim", { title: "Kota", tones: { 0: "ok", 80: "warn", 95: "bad" } }),
+        ],
+        use: [arraySource(rows)],
+      });
+      g.on("copy", (e) => write(`kopyalandı: ${e.text}`));
+    },
+  },
+  {
+    id: "yeni-duzenleme",
+    title: "Listeden düzenleme ve kolon genişliği (0.3.0)",
+    lead: "Kayda girmeden aç/kapa ve durum seçimi; kayıt başarısız olursa kontrol eski haline döner. Başlık kenarındaki çizgiyi sürükleyerek kolonu genişletin, çift tıkla geri alın.",
+    build(card) {
+      const t = table(card, "n-duzenleme");
+      const write = log(card);
+      const rows = people(8, 37).map((p, i) => ({ ...p, aktif: i % 3 !== 1 })) as unknown as Row[];
+      const save = () => new Promise<void>((done) => setTimeout(done, 250));
+      const g = new Datagrid(t, {
+        name: "n-duzenleme",
+        label: "Listeden düzenleme örneği",
+        pageSize: 4,
+        columns: [
+          column.text("ad", { title: "Personel" }),
+          column.toggle("aktif", { title: "Aktif", showLabel: true, save, rowLabel: (r) => String((r as Row).ad) }),
+          column.choice("durum", { title: "Durum", options: durumLabels, save, rowLabel: (r) => String((r as Row).ad) }),
+          column.money("tutar", { title: "Tutar" }),
+        ],
+        use: [arraySource(rows), colResize()],
+      });
+      g.on("edit", (e) => write(`kaydedildi: ${String(e.row.ad)} · ${e.column} → ${String(e.value)}`));
+    },
+  },
+  {
+    id: "yeni-sekmeler",
+    title: "Sayılı sekmeler ve değişeni vurgulama (0.3.0)",
+    lead: "Durum sekmeleri kayıt sayılarıyla. “sessiz yenile”ye basın: sayfa yerinde kalır, değeri değişen hücreler kısa süre işaretlenir.",
+    build(card) {
+      const rows = people(24, 41) as unknown as Row[];
+      let turn = 0;
+      const box = tools(card, {
+        "sessiz yenile": () => {
+          // the "server" changes two rows of the page on screen
+          const shown = g.viewRows();
+          turn++;
+          for (const step of [0, 2]) {
+            const row = shown[(turn + step) % shown.length];
+            if (row) row.tutar = Math.round((Number(row.tutar) + 250) * 100) / 100;
+          }
+          void g.reload({ keepPage: true, silent: true });
+        },
+      });
+      card.prepend(box);
+      const t = table(card, "n-sekmeler");
+      const count = (all: Row[], durum: string) => all.filter((r) => r.durum === durum).length;
+      const g = new Datagrid(t, {
+        name: "n-sekmeler",
+        label: "Sekmeli örnek",
+        pageSize: 4,
+        columns: [column.text("ad", { title: "Personel" }), column.badge("durum", { title: "Durum", labels: durumLabels, tones: durumTones }), column.money("tutar", { title: "Tutar" })],
+        use: [
+          arraySource(rows),
+          tabs({
+            tabs: [
+              { id: "hepsi", label: "Tümü", values: {} },
+              { id: "acik", label: "Açık", values: { durum: "acik" }, tone: "info" },
+              { id: "bekliyor", label: "Beklemede", values: { durum: "bekliyor" }, tone: "warn" },
+              { id: "tamam", label: "Tamamlandı", values: { durum: "tamam" }, tone: "ok" },
+            ],
+            counts: (_raw, grid) => {
+              const all = grid.rows();
+              return { hepsi: all.length, acik: count(all, "acik"), bekliyor: count(all, "bekliyor"), tamam: count(all, "tamam") };
+            },
+          }),
+          flashChanges(),
+        ],
+      });
+    },
+  },
+  {
+    id: "yeni-kopyala",
+    title: "Seçili satırları kopyalama ve boş durum düğmeleri (0.3.0)",
+    lead: "Satır seçip “Kopyala”ya basın, tablolama programına yapıştırın. “eşleşmeyen arama” boş listeyi gösterir: yanında aramayı temizleme ve kendi düğmeniz.",
+    build(card) {
+      const write = log(card);
+      const box = tools(card, { "eşleşmeyen arama": () => g.search("Nemesis") });
+      card.prepend(box);
+      const t = table(card, "n-kopyala");
+      card.append(card.querySelector(".demo-log")!);
+      const g = new Datagrid(t, {
+        name: "n-kopyala",
+        label: "Kopyalama örneği",
+        pageSize: 4,
+        columns: [column.select(), column.text("ad", { title: "Personel" }), column.text("birim", { title: "Birim" }), column.money("tutar", { title: "Tutar" })],
+        empty: { actions: [{ id: "yeni", label: "Yeni kayıt", variant: "primary", when: "always", onClick: () => write("Yeni kayıt tıklandı") }] },
+        use: [arraySource(people(10, 43) as unknown as Row[]), selection({ bulk: { actions: [copyRows()] } })],
+      });
+      g.on("copy", (e) => write(`${e.count} satır kopyalandı`));
+      // two rows picked from the start, so the button has something to copy
+      const off = g.on("load", () => {
+        off();
+        (g as Datagrid & { selection: { select(keys: string[]): void } }).selection.select(g.viewRows().slice(0, 2).map((r) => g.keyOf(r)));
+      });
+    },
+  },
   {
     id: "yeni-kayitli-filtreler",
     title: "Kayıtlı filtreler (0.2.0)",
@@ -322,10 +451,12 @@ export function buildNews(): void {
   h2.textContent = `Yenilikler · ${VERSION}`;
   const lead = document.createElement("p");
   lead.className = "lead";
-  lead.textContent = `${VERSION} ile gelenler en üstte; sürüm yazmayan kartlar 0.1.1 değişiklikleri. Her biri için canlı bir örnek. Eski sürümde nasıl davrandığı her kartın açıklamasında.`;
+  lead.textContent = `${VERSION} ile gelenler en üstte; (0.2.0) yazan kart 0.2.0, sürüm yazmayanlar 0.1.1 değişiklikleri. Her biri için canlı bir örnek. Eski sürümde nasıl davrandığı her kartın açıklamasında.`;
   s.append(h2, lead);
   const list = document.createElement("div");
   list.className = "news-list";
+  // a wide table must scroll inside its card, not widen the page
+  list.style.gridTemplateColumns = "minmax(0, 1fr)";
   for (const it of items) {
     const box = document.createElement("article");
     box.className = "news-item";
