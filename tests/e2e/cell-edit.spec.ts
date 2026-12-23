@@ -73,7 +73,7 @@ test("switch: a click and Space each save once, the focus stays on the switch", 
   await expect(sw).not.toHaveAttribute("aria-busy", /.*/);
   await expect(sw).toBeFocused();
   expect(await requests(page)).toBe(2);
-  await expect(grid(page).locator(`tbody tr[data-key="${key}"]`)).not.toHaveAttribute("aria-busy", /.*/);
+  await expect(grid(page).locator(`tbody tr[data-key="${key}"]`)).not.toHaveAttribute("data-dg-saving", /.*/);
 });
 
 test("a failed save puts the old value back and shows why", async ({ page }) => {
@@ -226,17 +226,39 @@ test("a silent reload during a save keeps the pending value, which then stays", 
   await expect.poll(loads).toBe(1); // the server still holds the old value
   await expect(sw).toHaveAttribute("aria-checked", String(!was));
   await expect(sw).toHaveAttribute("aria-busy", "true");
-  await expect(row).toHaveAttribute("aria-busy", "true");
+  await expect(row).toHaveAttribute("data-dg-saving", "");
 
   await page.clock.runFor(400);
   await expect(sw).not.toHaveAttribute("aria-busy", /.*/);
-  await expect(row).not.toHaveAttribute("aria-busy", /.*/);
+  await expect(row).not.toHaveAttribute("data-dg-saving", /.*/);
   await expect(sw).toHaveAttribute("aria-checked", String(!was));
 
   await button(page, "sessiz yenile").click();
   await expect.poll(loads).toBeGreaterThanOrEqual(2);
   await expect(sw).toHaveAttribute("aria-checked", String(!was));
   expect(await requests(page)).toBe(1);
+});
+
+test("a reload after the save redraws the row and the focus stays in the cell", async ({ page }) => {
+  await open(page);
+  const { row } = await pick(page);
+  const sw = toggle(row, "aktif");
+  const loads = await countLoads(page);
+
+  await sw.focus();
+  await page.keyboard.press("Space");
+  await expect(sw).not.toHaveAttribute("aria-busy", /.*/);
+  const old = await sw.elementHandle();
+  await page.evaluate(() => window.grids.duzenle!.reload({ keepPage: true, silent: true }));
+  await expect.poll(loads).toBeGreaterThanOrEqual(1);
+  expect(await old!.evaluate((el) => el.isConnected)).toBe(false);
+  await expect(sw).toBeFocused();
+
+  // a press elsewhere lets go of it
+  await page.locator(`${S} .demo-log`).click();
+  await page.evaluate(() => window.grids.duzenle!.reload({ keepPage: true, silent: true }));
+  await expect.poll(loads).toBeGreaterThanOrEqual(2);
+  await expect(sw).not.toBeFocused();
 });
 
 test("axe in light and dark, forced colors, the knob's side in RTL", async ({ page }) => {

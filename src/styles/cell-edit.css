@@ -45,6 +45,8 @@
 .dg-switch:where(:active:not([aria-disabled="true"])) .dg-switch-thumb { inline-size: calc(1 * var(--dg-u)); }
 .dg-switch:where([aria-disabled="true"]) { opacity: 0.5; cursor: not-allowed; }
 .dg-switch:where([aria-busy="true"]) { opacity: 0.6; cursor: progress; }
+/* the row of a saving cell is veiled like any busy row */
+.dg-table > tbody > tr:where([data-dg-saving]) { --dg-_veil: var(--dg-veil-hover); }
 
 /* one width for both words, so the switches of a column stay in line */
 .dg-switch-text { min-inline-size: 6ch; text-align: start; }

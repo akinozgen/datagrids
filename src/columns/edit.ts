@@ -1,5 +1,6 @@
 // Editable cells: `column.toggle()` / `column.choice()`. The update is optimistic: the pending value is only drawn,
 // the row object is written once the save succeeded, so undoing is just dropping the pending value.
+// A column with a `value` accessor is never written: the grid does not know which field stands behind it.
 import { notice } from "../core/warn";
 import type { ActionErrorCheck, CellContext, ColumnDef, ConfirmOptions, DatagridApi, ResolvedColumn, Row } from "../core/types";
 import { decodeEntities, getPath, h, setPath, setTip, toggleAttr } from "../core/util";
@@ -93,6 +94,8 @@ interface Spec {
   paint(el: HTMLElement, value: unknown, row: Row, m: EditMessages, inactive: boolean): void;
   /** the value the user just asked for */
   next(el: HTMLElement, previous: unknown, row: Row): unknown;
+  /** a saved value in the form the row already uses (1/0, "true"…) */
+  store(raw: unknown, value: unknown): unknown;
 }
 
 interface State {
@@ -104,8 +107,10 @@ interface State {
   pending: Map<string, { value: unknown; rowKey: string }>;
   /** cells with an edit in progress, the question included */
   busy: Set<string>;
-  serial: WeakMap<Row, number>;
-  serials: number;
+  /** saved values a `value` accessor cannot read from the row yet; the reloaded row is a new object */
+  held: WeakMap<Row, Map<string, unknown>>;
+  /** the control the user's focus is on, kept across redraws */
+  focused: Where | null;
   ac: AbortController;
   /** something was edited: rows the grid reuses may need a repaint */
   touched: boolean;
@@ -145,6 +150,11 @@ const columnOf = (st: State, key: string) => st.grid.columns().find((c) => c.key
 const readRaw = (c: ResolvedColumn, row: Row) => (c.value ? c.value(row) : getPath(row, c.data ?? c.key));
 const decoder = (st: State) => (v: unknown) => (typeof v === "string" ? st.text({ v } as Row, "v") : v);
 const readValue = (st: State, spec: Spec, c: ResolvedColumn, row: Row) => spec.read(readRaw(c, row), decoder(st));
+/** The value a cell stands for: what was saved and not read back yet, else the row's. */
+const currentValue = (st: State, spec: Spec, c: ResolvedColumn, row: Row) => {
+  const held = st.held.get(row);
+  return held?.has(c.key) ? held.get(c.key) : readValue(st, spec, c, row);
+};
 const messagesOf = (st: State, spec: Spec): EditMessages => ({ ...MSG[st.grid.locale.startsWith("tr") ? "tr" : "en"], ...spec.o.messages });
 
 const editableOf = (spec: Spec, row: Row) => {
@@ -161,15 +171,7 @@ const reasonOf = (spec: Spec, row: Row): string | null => {
 /** A row without a key of its own is known by its position, which another row can take over after a reload. */
 const stable = (rowKey: string) => !rowKey.startsWith("__i");
 
-function idOf(st: State, rowKey: string, colKey: string, row: Row): string {
-  let k = rowKey;
-  if (!stable(rowKey)) {
-    let n = st.serial.get(row);
-    if (n === undefined) st.serial.set(row, (n = ++st.serials));
-    k = `${rowKey}#${n}`;
-  }
-  return `${k}\u0000${colKey}`;
-}
+const idOf = (rowKey: string, colKey: string) => `${rowKey}\u0000${colKey}`;
 
 function nameOf(st: State, spec: Spec, c: ResolvedColumn, row: Row, m: EditMessages): string {
   const label = safe(() => {
@@ -213,8 +215,8 @@ function paint(st: State, at: Where, saved?: { value: unknown }): void {
   const r = resolve(st, at);
   if (!r) return;
   const { spec, c, row } = r;
-  const pend = st.pending.get(idOf(st, at.rowKey, at.colKey, row));
-  const value = pend ? pend.value : saved ? saved.value : readValue(st, spec, c, row);
+  const pend = st.pending.get(idOf(at.rowKey, at.colKey));
+  const value = pend ? pend.value : saved ? saved.value : currentValue(st, spec, c, row);
   if (value === UNREADABLE) return at.el.replaceWith(h("span", { class: "dg-empty-value" }, "—"));
   apply(st, spec, at.el, c, row, value, !!pend);
   relabelCopy(st, at.el, c, row);
@@ -244,19 +246,33 @@ const repaint = (st: State, rowKey: string, colKey: string, saved?: { value: unk
   for (const at of controls(st, rowKey, colKey)) paint(st, at, saved);
 };
 
-/** `aria-busy` on the row while one of its cells is saving (auto refresh skips its tick then). */
+/** `data-dg-saving` on the row while one of its cells is saving (auto refresh skips its tick then). */
 function mark(st: State, rowKey: string): void {
   const on = Array.from(st.pending.values()).some((p) => p.rowKey === rowKey);
   for (const tr of Array.from(st.grid.table.tBodies[0]?.rows ?? [])) {
-    if (tr.getAttribute("data-key") === rowKey) toggleAttr(tr, "aria-busy", on, "true");
+    if (tr.getAttribute("data-key") === rowKey) toggleAttr(tr, "data-dg-saving", on);
+  }
+}
+
+/** A redraw that replaced or moved the focused control left the focus on <body>: give it to the control now in that cell. */
+function refocus(st: State): void {
+  const at = st.focused;
+  // under keyboardGrid the focus is the grid module's business
+  if (!at || st.ac.signal.aborted || document.activeElement !== document.body || st.grid.table.getAttribute("role") === "grid") return;
+  for (const { el } of controls(st, at.rowKey, at.colKey)) {
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) return;
   }
 }
 
 /** After a render: rows the grid kept (virtual window, client pages) catch up; redrawn pending rows are marked. */
 function sync(st: State): void {
-  if (!st.touched) return;
-  for (const at of controls(st)) paint(st, at);
-  for (const p of st.pending.values()) mark(st, p.rowKey);
+  if (st.touched) {
+    for (const at of controls(st)) paint(st, at);
+    for (const p of st.pending.values()) mark(st, p.rowKey);
+  }
+  // after the other listeners: a module may still be drawing its own copy of the cell
+  if (st.focused) queueMicrotask(() => refocus(st));
 }
 
 const fill = (tpl: string, row: Row, text: Text, encode: boolean) =>
@@ -283,10 +299,23 @@ function errorText(e: unknown, fallback: string): string {
   return typeof message === "string" && message ? message : fallback;
 }
 
+/** `{ "flags.on": v }` as the nested object the path stands for. */
+const bodyOf = (path: string, value: unknown) => {
+  const body: Record<string, unknown> = {};
+  setPath(body, path, value);
+  return body;
+};
+
 function send(st: State, spec: Spec, c: ResolvedColumn, row: Row, value: unknown): Promise<unknown> {
   const req = spec.o.request!;
-  const body = typeof req.body === "function" ? req.body(row, value) : req.body ?? { [c.data ?? c.key]: value };
-  return st.grid.action(fill(req.url, row, st.text, true), {
+  // an empty part would send the request to a different address
+  const url = fill(req.url, row, (r, p) => {
+    const v = st.text(r, p);
+    if (v === "") throw new Error(`${spec.id}: the row has no value for {${p}} in "${req.url}"; no request was sent.`);
+    return v;
+  }, true);
+  const body = typeof req.body === "function" ? req.body(row, value) : req.body ?? bodyOf(c.data ?? c.key, value);
+  return st.grid.action(url, {
     method: req.method ?? "POST",
     body,
     success: false,
@@ -295,16 +324,26 @@ function send(st: State, spec: Spec, c: ResolvedColumn, row: Row, value: unknown
   });
 }
 
+const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+
+/** Writes a saved value to the row in the form the row had it. */
+function write(st: State, spec: Spec, path: string, row: Row, value: unknown): void {
+  let v = spec.store(getPath(row, path), value);
+  // an HTML-default source (yajra) holds escaped strings: keep it that way, so the next read gives the same value
+  if (typeof v === "string" && st.text({ v: "&amp;" } as Row, "v") === "&") v = v.replace(/[&<>"']/g, (x) => ESCAPES[x]!);
+  setPath(row, path, v);
+}
+
 async function start(st: State, at: Where): Promise<void> {
   const r = resolve(st, at);
   if (!r) return;
   const { spec, c, row } = r;
   const { rowKey, colKey } = at;
   const back = () => repaint(st, rowKey, colKey);
-  const id = idOf(st, rowKey, colKey, row);
+  const id = idOf(rowKey, colKey);
   // everything the save needs is read now: the row may be replaced while the user is being asked
   if (st.busy.has(id) || !editableOf(spec, row) || reasonOf(spec, row) !== null) return back();
-  const previous = readValue(st, spec, c, row);
+  const previous = currentValue(st, spec, c, row);
   if (previous === UNREADABLE) return back();
   const value = spec.next(at.el, previous, row);
   if (value === SAME) return back();
@@ -356,13 +395,18 @@ async function start(st: State, at: Where): Promise<void> {
   st.busy.delete(id);
   st.pending.delete(id);
 
-  // the row on screen now, which a reload may have replaced; a positional key must still point at the same object
-  const now = grid.rowByKey(rowKey);
-  const target = now && (stable(rowKey) || now === row) ? now : undefined;
+  // the row on screen now, which a reload may have replaced
+  const target = grid.rowByKey(rowKey);
+  // behind a `value` accessor: `save` may have updated the row itself, else only the source can tell
+  let behind = false;
   if (target) {
-    safe(() => setPath(target, c.data ?? c.key, value), undefined);
+    st.held.get(target)?.delete(colKey);
+    if (c.value) behind = safe(() => String(readValue(st, spec, c, target)) !== String(value), true);
+    else safe(() => write(st, spec, c.data ?? c.key, target, value), undefined);
     // the client search keeps a text per row object, and this object just changed
     (grid as unknown as { searchCache?: WeakMap<Row, string> }).searchCache?.delete(target);
+    if (behind && grid.mode === "server") st.held.set(target, (st.held.get(target) ?? new Map<string, unknown>()).set(colKey, value));
+    else if (behind) notice(spec.id, "with `value`, update the row in `save`.");
   }
   mark(st, rowKey);
   repaint(st, rowKey, colKey, target ? { value } : undefined);
@@ -374,7 +418,7 @@ async function start(st: State, at: Where): Promise<void> {
   }
   // a load that left before the save may still bring the old value: ask again (the grid drops the older answer)
   const { status } = grid.status();
-  if (spec.o.reload || status === "loading" || status === "reloading") void grid.reload({ keepPage: true, silent: true });
+  if (spec.o.reload || (behind && grid.mode === "server") || status === "loading" || status === "reloading") void grid.reload({ keepPage: true, silent: true });
 }
 
 /** One state and one set of delegated listeners per grid, set up by the first editable cell it draws. */
@@ -391,8 +435,8 @@ function stateOf(ctx: CellContext): State {
     cols: new Map(),
     pending: new Map(),
     busy: new Set(),
-    serial: new WeakMap(),
-    serials: 0,
+    held: new WeakMap(),
+    focused: null,
     ac: new AbortController(),
     touched: false,
   });
@@ -419,6 +463,16 @@ function stateOf(ctx: CellContext): State {
     at.el.setAttribute("data-filled", "");
     paint(s, at);
   };
+  // remember the focused control; the user going anywhere else (focus or press) forgets it
+  const own = (e: Event) => {
+    const el = (e.composedPath()[0] as Element).closest?.<HTMLElement>(CONTROLS);
+    return el && grid.root.contains(el) ? locate(s, el) : null;
+  };
+  document.addEventListener("focusin", (e) => (s.focused = own(e)), opts);
+  document.addEventListener("pointerdown", (e) => {
+    const at = own(e);
+    if (at?.rowKey !== s.focused?.rowKey || at?.colKey !== s.focused?.colKey) s.focused = null;
+  }, { ...opts, capture: true });
   // on Windows and Linux an arrow or a letter changes a closed select at once, which would save each step on the way:
   // open the list instead (keyboardGrid has already taken the arrows for itself)
   grid.root.addEventListener("keydown", (e) => {
@@ -426,6 +480,9 @@ function stateOf(ctx: CellContext): State {
     if (!at || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     if (!MOVES.includes(e.key) && (e.key.length !== 1 || e.key === " ")) return;
     if (isOpen(at.el)) return;
+    // without `showPicker`, Apple platforms still open the list by themselves on the up / down arrows
+    const opens = e.key === "ArrowDown" || e.key === "ArrowUp";
+    if (opens && !(at.el as HTMLSelectElement).showPicker && /Mac|iP(hone|ad|od)/.test(navigator.platform)) return;
     e.preventDefault();
     if (at.el.getAttribute("aria-disabled") !== "true") safe(() => (at.el as HTMLSelectElement).showPicker?.(), undefined);
   }, opts);
@@ -444,8 +501,9 @@ function draw(spec: Spec, row: Row, ctx: CellContext): Node | string | number | 
   st.cols.set(ctx.key, spec);
   const c = columnOf(st, ctx.key);
   if (!c) return null;
-  const pend = st.pending.get(idOf(st, st.grid.keyOf(row), ctx.key, row));
-  const value = pend ? pend.value : readValue(st, spec, c, row);
+  const rowKey = st.grid.keyOf(row);
+  const pend = st.pending.get(idOf(rowKey, ctx.key));
+  const value = pend ? pend.value : currentValue(st, spec, c, row);
   if (value === UNREADABLE) {
     notice(spec.id, "can't read the value of a cell, so it shows a dash; point `data` at the raw field (1/0, true/false, an option value).");
     return null;
@@ -453,6 +511,10 @@ function draw(spec: Spec, row: Row, ctx: CellContext): Node | string | number | 
   if (!editableOf(spec, row)) return spec.readOnly(value, row, ctx);
   if (!spec.o.save && !spec.o.request) {
     notice(spec.id, "needs `save` or `request`; the column is read-only.");
+    return spec.readOnly(value, row, ctx);
+  }
+  if (!stable(rowKey)) {
+    notice(spec.id, "a row without a stable key cannot be edited, so it is read-only; set `rowKey`.");
     return spec.readOnly(value, row, ctx);
   }
   const el = spec.create();
@@ -486,6 +548,11 @@ export function toggle<R = Row>(key: string, o: ToggleOpts<R> = {}): ColumnDef<R
       if (word) word.textContent = value ? (messages?.on ?? labels?.true ?? m.on) : (messages?.off ?? labels?.false ?? m.off);
     },
     next: (_el, previous) => !previous,
+    store(raw, value) {
+      if (typeof raw === "number") return value ? 1 : 0;
+      if (raw === "1" || raw === "0") return value ? "1" : "0";
+      return raw === "true" || raw === "false" ? String(value) : value;
+    },
   };
   return { ...boolean<R>(key, { ...rest, labels, showFalse }), render: (_v, row, ctx) => draw(spec, row as Row, ctx as unknown as CellContext) };
 }
@@ -560,6 +627,7 @@ export function choice<R = Row>(key: string, o: ChoiceOpts<R>): ColumnDef<R> {
       const option = optionsOf(source, row).find((x) => String(x.value) === picked);
       return option && !option.disabled ? option.value : SAME;
     },
+    store: (raw, value) => (typeof raw === "number" && value !== "" && Number.isFinite(Number(value)) ? Number(value) : value),
   };
 
   const base = badge<R>(key, {

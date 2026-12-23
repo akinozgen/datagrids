@@ -59,7 +59,7 @@ export function autoRefresh(opts: AutoRefreshOptions = {}): ModuleDef<"autoRefre
       const busy = () => {
         const st = grid.status();
         // a manual / not-yet-visible grid is not refreshed into existence; neither is a drag or a save
-        return !st.loaded || st.status === "loading" || st.status === "reloading" || root.hasAttribute("data-dg-dragging") || !!root.querySelector("tr[data-state=dragging], tbody > tr[aria-busy=true]") || layerOpen() || typing();
+        return !st.loaded || st.status === "loading" || st.status === "reloading" || root.hasAttribute("data-dg-dragging") || !!root.querySelector("tr[data-state=dragging], tbody > tr[aria-busy=true], tbody > tr[data-dg-saving]") || layerOpen() || typing();
       };
 
       const run = () => {

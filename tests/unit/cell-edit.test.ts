@@ -3,6 +3,7 @@ import { Datagrid, arraySource, column, serverSide, yajra } from "../../src/inde
 import type { DatagridOptions, Row } from "../../src/index";
 import { choice, toggle, type ChoiceOpts, type ToggleOpts } from "../../src/columns/edit";
 import { setWarnings } from "../../src/core/warn";
+import { autoRefresh, type AutoRefreshApi } from "../../src/modules/auto-refresh";
 import { csv, type CsvApi } from "../../src/modules/export/csv";
 import { footer } from "../../src/modules/footer";
 import { keyboardGrid } from "../../src/modules/keyboard-grid";
@@ -123,7 +124,7 @@ describe("column.toggle", () => {
     expect(b.getAttribute("aria-busy")).toBe("true");
     expect(b.getAttribute("aria-disabled")).toBe("true");
     expect(b.disabled).toBe(false);
-    expect(tr.getAttribute("aria-busy")).toBe("true");
+    expect(tr.hasAttribute("data-dg-saving")).toBe(true);
     expect(data[0]!.active).toBe(true);
     b.click();
     b.click();
@@ -138,7 +139,7 @@ describe("column.toggle", () => {
     expect(document.activeElement).toBe(b);
     expect(b.hasAttribute("aria-busy")).toBe(false);
     expect(b.hasAttribute("aria-disabled")).toBe(false);
-    expect(tr.hasAttribute("aria-busy")).toBe(false);
+    expect(tr.hasAttribute("data-dg-saving")).toBe(false);
     expect(edits).toEqual([{ key: "1", column: "active", row: data[0], value: false, previous: true, response: { ok: 1 } }]);
   });
 
@@ -148,7 +149,7 @@ describe("column.toggle", () => {
     const g = await grid({ columns: [column.text("name"), toggle("active", { data: "flags.on", save: () => {}, success: "{name} saved" })], data, host: { notify } });
     sw(g).click();
     await flush();
-    expect(data[0]!.flags).toEqual({ on: true });
+    expect(data[0]!.flags).toEqual({ on: 1 });
     expect(notify.mock.calls).toEqual([["success", "Jill saved"]]);
   });
 
@@ -178,7 +179,7 @@ describe("column.toggle", () => {
       expect(sw(g)).toBe(b);
       expect(checked(g)).toBe("false");
       expect(b.hasAttribute("aria-busy")).toBe(false);
-      expect(b.closest("tr")!.hasAttribute("aria-busy")).toBe(false);
+      expect(b.closest("tr")!.hasAttribute("data-dg-saving")).toBe(false);
       expect(data[0]!.active).toBe("0");
       expect(errors).toEqual([error]);
       expect(notify.mock.calls).toEqual([["error", message]]);
@@ -231,7 +232,7 @@ describe("column.toggle", () => {
     expect(JSON.parse(init.body as string)).toEqual({ aktif: true });
     expect(edits).toEqual([{ ok: true }]);
     expect(notify).not.toHaveBeenCalled();
-    expect(g.rows()[0]!.aktif).toBe(true);
+    expect(g.rows()[0]!.aktif).toBe(1);
   });
 
   it("U45: a custom body; 422 and `isError` messages are shown once", async () => {
@@ -398,7 +399,7 @@ describe("column.toggle", () => {
       expect(fresh.active).toBe(1);
       expect(checked(g)).toBe("false");
       expect(sw(g).getAttribute("aria-busy")).toBe("true");
-      expect(sw(g).closest("tr")!.getAttribute("aria-busy")).toBe("true");
+      expect(sw(g).closest("tr")!.hasAttribute("data-dg-saving")).toBe(true);
       if (fail) {
         // the server's value shows again
         d.reject(new Error("no"));
@@ -407,12 +408,12 @@ describe("column.toggle", () => {
       } else {
         d.resolve();
         await flush();
-        expect(g.rows()[0]!.active).toBe(false);
+        expect(g.rows()[0]!.active).toBe(0);
         expect(first.active).toBe(1);
         expect(checked(g)).toBe("false");
       }
       expect(sw(g).hasAttribute("aria-busy")).toBe(false);
-      expect(sw(g).closest("tr")!.hasAttribute("aria-busy")).toBe(false);
+      expect(sw(g).closest("tr")!.hasAttribute("data-dg-saving")).toBe(false);
     }
   });
 
@@ -485,22 +486,15 @@ describe("column.toggle", () => {
     expect(button.hasAttribute("aria-busy")).toBe(false);
   });
 
-  it("U48: rows without a key never hand their pending value to another row", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const d = deferred();
-    const data: Row[] = [{ name: "Jill", active: 1 }];
-    const g = await grid({ columns: [column.text("name"), toggle("active", { save: () => d.promise })], data });
-    sw(g).click();
-    await flush();
-    const other: Row = { name: "Chris", active: 1 };
-    g.setData([other]);
-    await flush();
-    expect(checked(g)).toBe("true");
-    expect(sw(g).hasAttribute("aria-busy")).toBe(false);
-    d.resolve();
-    await flush();
-    expect(other.active).toBe(1);
-    expect(checked(g)).toBe("true");
+  it("U48: a row without a key is read-only and says why", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const save = vi.fn(async () => {});
+    const g = await grid({ columns: [column.text("name"), toggle("active", { save }), choice("state", { options: STATES, save })], data: [{ name: "Jill", active: 1, state: "open" }] });
+    expect(cell(g, "active").querySelector(".dg-switch")).toBeNull();
+    expect(cell(g, "active").querySelector(".dg-bool")).not.toBeNull();
+    expect(cell(g, "state").querySelector("select")).toBeNull();
+    expect(cell(g, "state").textContent).toBe("Open");
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('column.toggle("active")') && String(c[0]).includes("rowKey"))).toHaveLength(1);
   });
 
   it("U49: the row left the page before the save ended", async () => {
@@ -921,5 +915,226 @@ describe("editable cells with modules", () => {
     g.sort([["state", "asc"]]);
     await flush();
     expect(g.viewRows().map((r) => r.name)).toEqual(["Jill", "Chris"]);
+  });
+});
+
+describe("editable cells: rows, focus and requests", () => {
+  /** yajra rows built from a store the save can change. */
+  const store = (row: Row) => {
+    const db = { row };
+    return { db, source: yajraSource(() => [{ ...db.row }]) };
+  };
+
+  it("a `value` column never writes the row; a client grid is told to update it in `save`", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const data: Row[] = [{ id: 1, name: "Jill", status: "P" }, { id: 2, name: "Chris", status: "P" }];
+    const g = await grid({ columns: [column.text("name"), toggle("active", { value: (r: Row) => r.status === "A", save: () => {} })], data });
+    sw(g).click();
+    await flush();
+    sw(g, "active", 1).click();
+    await flush();
+    expect(data[0]).toEqual({ id: 1, name: "Jill", status: "P" });
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("update the row in `save`"))).toHaveLength(1);
+  });
+
+  it("a `value` column whose `save` updated the row needs nothing else", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const data: Row[] = [{ id: 1, name: "Jill", status: "P" }];
+    const g = await grid({ columns: [column.text("name"), toggle("active", { value: (r: Row) => r.status === "A", save: (r: Row, v) => void (r.status = v ? "A" : "P") })], data });
+    const reload = vi.spyOn(g, "reload");
+    sw(g).click();
+    await flush();
+    expect(data[0]).toEqual({ id: 1, name: "Jill", status: "A" });
+    expect(checked(g)).toBe("true");
+    expect(reload).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("a `value` column on a server source reloads silently and shows the saved value meanwhile", async () => {
+    let status = "P";
+    let hold = false;
+    const gate = deferred();
+    const fetch = vi.fn(async () => {
+      const body = { recordsTotal: 1, recordsFiltered: 1, data: [{ id: 1, name: "Jill", status }] };
+      if (hold) await gate.promise;
+      return json(body);
+    });
+    const save = vi.fn(async (_r: Row, v: boolean) => void (status = v ? "A" : "P"));
+    const g = await grid({
+      columns: [column.text("name"), toggle("active", { value: (r: Row) => r.status === "A", save })],
+      use: [serverSide({ url: "/x", protocol: yajra(), fetch: fetch as unknown as typeof globalThis.fetch })],
+    });
+    const first = g.rows()[0]!;
+    const reload = vi.spyOn(g, "reload");
+    hold = true;
+    sw(g).click();
+    await flush();
+    expect(reload.mock.calls).toEqual([[{ keepPage: true, silent: true }]]);
+    expect(first).toEqual({ id: 1, name: "Jill", status: "P" });
+    g.refreshRow("1");
+    expect(checked(g)).toBe("true");
+    // the next click starts from what is on screen
+    sw(g).click();
+    await flush();
+    expect(save.mock.calls.map((c) => c[1])).toEqual([true, false]);
+    hold = false;
+    gate.resolve();
+    await flush();
+    expect(checked(g)).toBe("false");
+  });
+
+  it("a redraw hands the focus to the new control of the same cell", async () => {
+    for (const reload of [true, false]) {
+      const { db, source } = store({ id: 1, name: "Jill", active: 0 });
+      const g = await grid({ columns: [column.text("name"), toggle("active", { reload, save: (_r, v) => void (db.row.active = v ? 1 : 0) })], use: [source] });
+      const b = sw(g);
+      b.focus();
+      b.click();
+      await flush();
+      if (!reload) await g.reload({ keepPage: true, silent: true });
+      await flush();
+      expect(sw(g)).not.toBe(b);
+      expect(document.activeElement).toBe(sw(g));
+      expect(checked(g)).toBe("true");
+      g.destroy();
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("the focus is not taken back once the user went elsewhere", async () => {
+    const outside = document.body.appendChild(document.createElement("button"));
+    const { source } = store({ id: 1, name: "Jill", active: 0 });
+    const g = await grid({ columns: [column.text("name"), toggle("active", { save: () => {} })], use: [source] });
+    const again = async () => {
+      await g.reload({ keepPage: true, silent: true });
+      await flush();
+    };
+    sw(g).focus();
+    outside.focus();
+    outside.blur();
+    await again();
+    expect(document.activeElement).toBe(document.body);
+    // a press outside, on something that takes no focus
+    sw(g).focus();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    sw(g).blur();
+    await again();
+    expect(document.activeElement).toBe(document.body);
+    // a press on the control itself keeps it
+    sw(g).focus();
+    sw(g).dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await again();
+    expect(document.activeElement).toBe(sw(g));
+  });
+
+  it("in a `role=grid` table (keyboardGrid) the focus is left to the grid module", async () => {
+    const { source } = store({ id: 1, name: "Jill", active: 0 });
+    const g = await grid({ columns: [column.text("name"), toggle("active", { save: () => {} })], use: [source] });
+    g.table.setAttribute("role", "grid");
+    sw(g).focus();
+    await g.reload({ keepPage: true, silent: true });
+    await flush();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("saving leaves another module's `aria-busy` on the row, and auto refresh still waits", async () => {
+    const d = deferred();
+    const g = await grid({ columns: [column.text("name"), toggle("active", { save: () => d.promise })], data: rows(), use: [autoRefresh({ every: 5000 })] });
+    const tr = sw(g).closest("tr")!;
+    tr.setAttribute("aria-busy", "true");
+    const reload = vi.spyOn(g, "reload");
+    const tick = () => (g as unknown as { autoRefresh: AutoRefreshApi }).autoRefresh.tick();
+    sw(g).click();
+    await flush();
+    tr.removeAttribute("aria-busy");
+    expect(tr.hasAttribute("data-dg-saving")).toBe(true);
+    tick();
+    expect(reload).not.toHaveBeenCalled();
+    tr.setAttribute("aria-busy", "true");
+    d.resolve();
+    await flush();
+    expect(tr.getAttribute("aria-busy")).toBe("true");
+    expect(tr.hasAttribute("data-dg-saving")).toBe(false);
+  });
+
+  it("the saved row keeps the type it had", async () => {
+    for (const [before, after] of [[1, 0], [0, 1], ["1", "0"], ["0", "1"], ["true", "false"], ["false", "true"], [true, false], ["evet", false]] as const) {
+      const data: Row[] = [{ id: 1, name: "Jill", active: before }];
+      const save = vi.fn(async () => {});
+      const g = await grid({ columns: [column.text("name"), toggle("active", { save })], data });
+      sw(g).click();
+      await flush();
+      expect([before, data[0]!.active]).toEqual([before, after]);
+      expect(typeof (save.mock.calls[0] as unknown[])[1]).toBe("boolean");
+    }
+    const data: Row[] = [{ id: 1, name: "Jill", state: 1 }];
+    const save = vi.fn(async (_r: Row, _v: string | number) => {});
+    const g = await grid({ columns: [column.text("name"), choice("state", { options: { "1": "Low", "2": "High" }, save })], data });
+    sel(g).focus();
+    pick(sel(g), "2");
+    await flush();
+    expect(data[0]!.state).toBe(2);
+    expect(save.mock.calls[0]![1]).toBe("2");
+  });
+
+  it("an HTML source gets the written string escaped, so it reads back the same", async () => {
+    const value = `a<b & "c" 'd'`;
+    const save = vi.fn(async (_r: Row, _v: string | number) => {});
+    const g = await grid({
+      columns: [column.text("name"), choice("state", { options: [{ value: "x", label: "X" }, { value, label: "Y" }], save })],
+      use: [yajraSource(() => [{ id: 1, name: "Jill", state: "x" }])],
+    });
+    const edits: unknown[] = [];
+    g.on("edit", (e) => edits.push(e.value));
+    sel(g).focus();
+    pick(sel(g), value);
+    await flush();
+    expect(save.mock.calls[0]![1]).toBe(value);
+    expect(edits).toEqual([value]);
+    expect(g.rows()[0]!.state).toBe("a&lt;b &amp; &quot;c&quot; &#039;d&#039;");
+    g.refreshRow("1");
+    expect(sel(g).value).toBe(value);
+    expect(optionTexts(sel(g))).toEqual(["Y"]);
+  });
+
+  it("an empty url placeholder sends nothing and says which field", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => json({}));
+    vi.stubGlobal("fetch", fetch);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const notify = vi.fn();
+    const g = await grid({ columns: [column.text("name"), toggle("active", { request: { url: "/users/{uid}/active" } })], data: rows(), host: { notify } });
+    const errors: unknown[] = [];
+    g.on("editerror", (e) => errors.push(e));
+    sw(g).click();
+    await flush();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(errors).toHaveLength(1);
+    expect(notify.mock.calls).toEqual([["error", "Kaydedilemedi"]]);
+    expect(String(error.mock.calls[0]![0])).toContain("{uid}");
+    expect(checked(g)).toBe("true");
+    expect(sw(g).hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("a dotted data path sends a nested default body", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => json({}));
+    vi.stubGlobal("fetch", fetch);
+    const g = await grid({ columns: [column.text("name"), toggle("active", { data: "flags.on", request: { url: "/a" } })], data: [{ id: 1, name: "Jill", flags: { on: true } }] });
+    sw(g).click();
+    await flush();
+    expect(JSON.parse(fetch.mock.calls[0]![1].body as string)).toEqual({ flags: { on: false } });
+  });
+
+  it("without `showPicker`, Apple platforms keep their own up / down arrows", async () => {
+    const platform = vi.spyOn(navigator, "platform", "get");
+    const g = await grid({ columns: [column.text("name"), choice("state", { options: STATES, save: () => {} })], data: rows() });
+    const press = (key: string) => {
+      const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      sel(g).dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    platform.mockReturnValue("MacIntel");
+    expect(["ArrowDown", "ArrowUp", "End", "c"].map(press)).toEqual([false, false, true, true]);
+    platform.mockReturnValue("Linux x86_64");
+    expect(["ArrowDown", "ArrowUp"].map(press)).toEqual([true, true]);
   });
 });
