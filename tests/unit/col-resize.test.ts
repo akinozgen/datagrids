@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Datagrid, arraySource, column } from "../../src/index";
 import type { Row } from "../../src/index";
@@ -425,6 +426,25 @@ describe("colResize drag", () => {
     expect(api.widths()).toEqual({ ad: 250 });
   });
 
+  it("a pointer press focuses the handle without asking for a focus ring", async () => {
+    const { t } = await make();
+    const s = handle(t, "ad");
+    const focus = vi.spyOn(s, "focus");
+    pointer(s, "pointerdown", 100);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false });
+  });
+
+  it("the table width variable is whole pixels", async () => {
+    NATURAL.birim = 150.4;
+    try {
+      const { t, api } = await make();
+      api.set("ad", 300);
+      expect(total(t)).toMatch(/^\d+px$/);
+    } finally {
+      NATURAL.birim = 150;
+    }
+  });
+
   it("a press without movement changes nothing", async () => {
     const { g, t } = await make();
     const seen = events(g);
@@ -558,4 +578,17 @@ describe("colResize + responsive", () => {
       expect(g.responsive.collapsed()).toEqual([]);
     });
   }
+});
+
+// jsdom has no layout: these rules were needed in a real browser
+describe("colResize stylesheet guards", () => {
+  const css = (name: string) => readFileSync(`src/styles/${name}.css`, "utf8");
+
+  it("column widths never transition, so a layout read right after a change is current", () => {
+    expect(css("datagrids")).toContain(".dg-table col { transition-property: none !important; }");
+  });
+
+  it("a word too wide for a locked column is cut, not broken into letters", () => {
+    expect(css("col-resize")).toContain("overflow-wrap: normal;");
+  });
 });

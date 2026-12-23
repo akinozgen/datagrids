@@ -160,7 +160,8 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
           col.style.inlineSize = px ? `${px}px` : "";
           if (!col.hidden) total += px;
         });
-        table.style.setProperty("--dg-_cols", `${total}px`);
+        // whole pixels: a fraction above the frame width would scroll it by 1px
+        table.style.setProperty("--dg-_cols", `${Math.floor(total)}px`);
         if (!colgroup) table.insertBefore(cg, table.tHead);
         colgroup = cg;
         root.setAttribute("data-dg-resized", "");
@@ -355,7 +356,8 @@ export function colResize(opts: ColResizeOptions = {}): ModuleDef<"colResize", C
           pressed = key;
           if (!key || !canResize(key)) return;
           e.preventDefault(); // no text selection; focus is given by hand
-          handleIn(key)?.focus({ preventScroll: true });
+          // a pointer press shows no focus ring (a keyboard press afterwards does)
+          handleIn(key)?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
           root.setPointerCapture?.(e.pointerId);
           drag = { key, id: e.pointerId, x: e.clientX, start: widthNow(key), prev: widths.get(key), on: false, dead: false };
         },

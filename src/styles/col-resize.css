@@ -43,6 +43,7 @@
 :where(.dg[data-dg-resized]) .dg-table > :is(thead, tbody, tfoot) > tr:where(:not(.dg-state-row, .dg-detail-row)) > :is(td, th):where(:not([data-col="select"], [data-col="actions"], [data-col="handle"], [data-col="go"])) {
   overflow: hidden;
   text-overflow: ellipsis;
+  overflow-wrap: normal;   /* a word too wide for the column is cut, not broken letter by letter */
 }
 /* copy / sub cells: the text is cut, the copy button stays; padding + margin leave room for focus outlines */
 :where(.dg[data-dg-resized]) .dg-cell-main > .dg-cell-value,
