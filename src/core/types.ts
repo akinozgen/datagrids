@@ -229,6 +229,11 @@ export interface FilterContribution {
   active(): boolean;
   /** clears it without loading; the grid loads once afterwards */
   clear(): void;
+  /**
+   * keys of `grid.filters()` this module owns: a value under them is not counted as a filter by itself
+   * (`empty` state, `clearFilters()`), `active()` speaks for them
+   */
+  keys?(): string[];
 }
 
 export interface DatagridOptions {
@@ -480,7 +485,8 @@ export interface DatagridApi {
   /** page parameters of the request behind the rows on screen, as sent (protocol fields and `_token` excluded) */
   lastRequestParams(): Record<string, unknown>;
   filters(patch?: Record<string, unknown>): Readonly<Record<string, unknown>>;
-  /** clears the search, every plain filter value and module filters, then loads once */
+  /** clears the search, every plain filter value and module filters, then loads once (not when there is nothing to
+   *  clear, nor on a grid that was never loaded) */
   clearFilters(): void;
   query(): Query;
   rows(): Row[];

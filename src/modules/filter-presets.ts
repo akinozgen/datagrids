@@ -91,6 +91,8 @@ interface ChoiceSpec {
   build(pick: (id: string) => void): ChoiceUi;
   /** apply the default after every module had its say, so attach order cannot change the outcome */
   lateDefault?: boolean;
+  /** take part in `grid.clearFilters()` / the empty state: clearing returns to the resting item (grid target) */
+  resting?: boolean;
 }
 
 function choiceSetup(ctx: ModuleContext, spec: ChoiceSpec): { api: FilterPresetsApi; destroy(): void } {
@@ -145,6 +147,29 @@ function choiceSetup(ctx: ModuleContext, spec: ChoiceSpec): { api: FilterPresets
     else grid.batch(() => grid.filters(patch));
     if (reload) ctx.announce(spec.applied(p.label));
   };
+
+  if (spec.resting) {
+    // where "clear filters" goes back to: the default item, else the one that filters nothing
+    const rest = def ?? items.find((p) => keys.every((k) => !list(p.values[k]).length)) ?? null;
+    // panel target: the values are the panel's controls, its own contribution covers them
+    ctx.filter({
+      keys: () => (usePanel() ? [] : keys),
+      active: () =>
+        !usePanel() &&
+        keys.some((k) => {
+          const cur = grid.filters()[k];
+          const want = rest?.values[k];
+          return want == null ? list(cur).length > 0 : !presetMatches(cur, want);
+        }),
+      clear() {
+        if (usePanel()) return;
+        if (rest) return apply(rest.id, { reload: false });
+        // values the core leaves alone (predicates of an item)
+        grid.filters(Object.fromEntries(keys.map((k) => [k, null])));
+        sync();
+      },
+    });
+  }
 
   // saved state restores the item (stateSave contribution); the URL restores the values themselves
   ctx.state({
@@ -321,6 +346,7 @@ export function tabs(opts: TabsOptions): ModuleDef<"tabs", TabsApi> {
         order: opts.order ?? -30,
         applied: (l) => m.applied(l),
         lateDefault: true,
+        resting: true,
         build(pick) {
           strip = h("div", { class: "dg-tabs", role: "group", "aria-label": opts.label ?? m.label });
           for (const t of items) {

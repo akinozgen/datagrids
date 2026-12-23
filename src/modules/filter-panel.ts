@@ -250,11 +250,18 @@ export function filterPanel(opts: FilterPanelOptions): ModuleDef<"filterPanel", 
         }
       };
 
+      // the query of the grid's own load: an export builds its own, and must not apply what the controls show
+      let loading: Query | null = null;
+      ctx.on("beforeLoad", ({ query }) => (loading = query));
+
       // server: values are read when the request is built (same moment `ajax.data` ran)
       ctx.request((req, next) => {
-        sent = raw();
-        byQuery.set(req.query, sent);
-        last = JSON.stringify(sent);
+        const now = raw();
+        // a custom source may send a request without a query
+        if (req.query) byQuery.set(req.query, now);
+        // set here rather than on `load`: the empty state is drawn before that event
+        if (req.query && req.query === loading) sent = now;
+        last = JSON.stringify(now);
         Object.assign(req.params, formatted());
         return next(req);
       });
@@ -324,6 +331,8 @@ export function filterPanel(opts: FilterPanelOptions): ModuleDef<"filterPanel", 
         }, o);
 
       ctx.filter({
+        // client: the values sit in grid.filters(), the initial choice of a select included
+        keys: () => (isServer(grid) ? [] : fields.filter((f) => f.get()).map((f) => f.key)),
         active: () => applied().some((f) => !f.empty),
         clear: () => clear(undefined, { reload: false }),
       });

@@ -367,13 +367,13 @@ describe("selection()", () => {
     expect(g.root.querySelector(".dg-textbtn")).toBeNull();
   });
 
-  it("draws no bar when every action is denied or the list is empty", async () => {
+  it("draws no bar when every action is denied; an empty list keeps the status bar", async () => {
     const onClick = () => {};
     const denied = await make({ bulk: { actions: [{ id: "a", label: "A", can: false, onClick }] } });
     expect(denied.g.root.querySelector(".dg-bulk")).toBeNull();
     denied.g.destroy();
     const empty = await make({ bulk: { actions: [] } });
-    expect(empty.g.root.querySelector(".dg-bulk")).toBeNull();
+    expect(empty.g.root.querySelector(".dg-bulk")).not.toBeNull();
   });
 
   it("drops keys of removed rows in client mode", async () => {

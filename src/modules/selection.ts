@@ -103,7 +103,8 @@ export interface SelectionOptions {
   selectAllMatching?: boolean;
   /** row checkbox accessible name; default: first text column value */
   label?: (row: Row) => string;
-  /** persistent bulk bar, drawn only when it has a permitted action; false → no bar */
+  /** persistent bulk bar: not given → none; listed actions → drawn when one is permitted; `{}` or an empty list → the
+   *  status bar alone (count, clear, select all matching) */
   bulk?: false | { actions?: BulkAction[] };
   messages?: Partial<SelectionMessages>;
   /** permission flag */
@@ -286,9 +287,10 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
 
       /* ---------- bulk bar ---------- */
 
-      const actions = (opts.bulk ? opts.bulk.actions ?? [] : []).filter((a) => a.can !== false);
-      // a bar without actions is not drawn: its hint would promise something that never comes
-      const bar = !actions.length ? null : h("div", { class: "dg-bulk", role: "group", "aria-label": m.bar });
+      const listed = opts.bulk ? opts.bulk.actions ?? [] : [];
+      const actions = listed.filter((a) => a.can !== false);
+      // no bar unless asked for; nor when every listed action is denied
+      const bar = !opts.bulk || (listed.length && !actions.length) ? null : h("div", { class: "dg-bulk", role: "group", "aria-label": m.bar });
       const countNum = h("span", { class: "dg-bulk-count" }, "0");
       const status = h("span", { class: "dg-bulk-status" }, countNum, ` ${m.selected}`);
       const sep = h("span", { class: "dg-bulk-sep", "aria-hidden": "true" });
@@ -377,7 +379,7 @@ export function selection(opts: SelectionOptions = {}): ModuleDef<"selection", S
           }
           nodes.push(clearBtn);
         }
-        nodes.push(actionsBox);
+        if (actionBtns.length) nodes.push(actionsBox);
         place(nodes);
       };
 

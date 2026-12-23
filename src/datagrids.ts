@@ -29,7 +29,7 @@ const CORE_MEMBERS = new Set([
   "root", "table", "name", "messages", "on", "emit", "delegate", "use", "module", "load", "reload", "setData",
   "addRows", "removeRow", "refreshRow", "setColumns", "destroy", "search", "page", "pageSize", "sort", "columns",
   "setColumnVisible", "columnOrder", "lastRequestParams", "filters", "query", "rows", "keyOf", "rowByKey", "lastResponse", "viewRows", "status",
-  "exportRows", "locale", "mode", "maxPageSize", "batch", "stateContributions", "clearFilters",
+  "exportRows", "locale", "mode", "maxPageSize", "batch", "stateContributions",
   "action", "remount", "notify", "confirm", "showBanner",
 ]);
 
@@ -502,7 +502,8 @@ export class Datagrid implements DatagridApi {
 
   private attachOne(def: AnyModule): void {
     if (CORE_MEMBERS.has(def.name)) fail("DG010", { name: def.name });
-    if (def.kind !== "source" && def.name in this && !this.modules.has(def.name)) fail("DG010", { name: def.name });
+    // any other taken name (members newer than the list above, internals): the module works, the member stays
+    const taken = def.kind !== "source" && def.name in this && !this.modules.has(def.name);
     if (def.kind === "source" || def.slot === SOURCE_SLOT) {
       if (this.sourceName && !this.implicitSource) fail("DG008", { slot: SOURCE_SLOT, a: this.sourceName, b: def.source?.name ?? def.name });
       if (!def.source) return;
@@ -525,6 +526,7 @@ export class Datagrid implements DatagridApi {
       return;
     }
     if (this.modules.has(def.name)) fail("DG009", { name: def.name });
+    if (taken) notice(def.name, `the grid already has a member of this name; reach it with grid.module({ name: "${def.name}" }).`);
     const entry: Attached = { def, api: undefined };
     this.modules.set(def.name, entry);
     if (def.can === false || !def.setup) {
@@ -537,7 +539,7 @@ export class Datagrid implements DatagridApi {
         entry.destroy = out.destroy;
       }
     }
-    if (entry.api !== undefined)
+    if (entry.api !== undefined && !taken)
       Object.defineProperty(this, def.name, { value: entry.api, enumerable: false, configurable: true });
   }
 
@@ -911,6 +913,8 @@ export class Datagrid implements DatagridApi {
     if (this.virtualOn) fresh.setAttribute("aria-rowindex", String(idx + 2));
     entry.tr.replaceWith(fresh);
     this.trByKey.set(key, { tr: fresh, row: r, v: this.colVersion });
+    // the new row has none of responsive's marks (collapsed cells, expand button) yet
+    (this.module({ name: "responsive" } as AnyModule) as { refit?(): void } | null)?.refit?.();
   }
 
   setColumns(defs: ColumnDef[]): void {
@@ -957,13 +961,25 @@ export class Datagrid implements DatagridApi {
   }
 
   clearFilters(): void {
+    const owned = this.ownedFilterKeys();
     const patch: Record<string, unknown> = {};
+    let plain = false;
     // predicates stay: they belong to the page or a module (softDeletes), not to the user's filters
-    for (const k in this.st.filters) if (typeof this.st.filters[k] !== "function") patch[k] = null;
+    for (const k in this.st.filters) {
+      if (typeof this.st.filters[k] === "function") continue;
+      patch[k] = null;
+      plain ||= !owned.has(k);
+    }
+    const dirty = plain || !!this.st.search || !!this.typing || this.moduleFiltersActive();
+    const { page } = this.st;
+    const top = this.scroller.scrollTop;
     this.batch(() => {
-      this.search("");
-      this.filters(patch);
-      // module filters go last: what they write (a control's own "empty" value) stays
+      if (dirty) {
+        this.search("");
+        this.filters(patch);
+      }
+      // module filters go last: what they write (a control's own "empty" value) stays. They run when nothing is
+      // applied too: a control may hold a value that was never applied
       for (const c of this.filterParts) {
         try {
           c.clear();
@@ -972,9 +988,40 @@ export class Datagrid implements DatagridApi {
         }
       }
     });
+    if (!dirty) {
+      // nothing was cleared: same page, no request
+      this.st.page = page;
+      this.scroller.scrollTop = top;
+      return;
+    }
     this.st.page = 1;
+    // never loaded and not asked to (`load: "manual"`): the values are cleared, nothing starts
+    if (!this.st.loaded && this.st.status === "idle") return;
     if (this.st.loaded) this.announceAfterLoad = "found";
     void this.load();
+  }
+
+  private ownedFilterKeys(): Set<string> {
+    const out = new Set<string>();
+    for (const c of this.filterParts) {
+      try {
+        for (const k of c.keys?.() ?? []) out.add(k);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return out;
+  }
+
+  private moduleFiltersActive(): boolean {
+    return this.filterParts.some((c) => {
+      try {
+        return c.active();
+      } catch (e) {
+        console.error(e);
+        return false;
+      }
+    });
   }
 
   search(v?: string): string {
@@ -1574,18 +1621,12 @@ export class Datagrid implements DatagridApi {
 
   /** `filtered`: the empty list is the result of a search or filter; `clearable`: there is a filter to clear */
   private emptyFlags(): { filtered: boolean; clearable: boolean } {
-    const filters = Object.values(this.st.filters);
-    const filtered = !!this.st.search || filters.length > 0;
     // module filters count only for a grid that asked for `empty`
-    if (!this.o.empty) return { filtered, clearable: false };
-    const active = this.filterParts.some((c) => {
-      try {
-        return c.active();
-      } catch (e) {
-        console.error(e);
-        return false;
-      }
-    });
+    if (!this.o.empty) return { filtered: !!this.st.search || Object.keys(this.st.filters).length > 0, clearable: false };
+    // values a module owns (a panel's initial choice, the default tab) are filtered only when it says so
+    const owned = this.ownedFilterKeys();
+    const filters = Object.entries(this.st.filters).filter(([k]) => !owned.has(k)).map(([, v]) => v);
+    const active = this.moduleFiltersActive();
     const plain = filters.some((v) => typeof v !== "function");
     // a page's or module's own predicate (softDeletes) does not turn a list without records into "no match"
     const none = this.source.mode === "client" && !this.st.total;
