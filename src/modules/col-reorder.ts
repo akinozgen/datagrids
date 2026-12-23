@@ -188,7 +188,7 @@ export function colReorder(opts: ColReorderOptions = {}): ModuleDef<"colReorder"
           if (!th || th.closest("table") !== table) return;
           // touch starts only from the grip, so the header can still scroll the table sideways
           if (e.pointerType === "touch" && !(e.target as Element).closest(".dg-col-grip")) return;
-          if ((e.target as Element).closest(".dg-colfilter")) return;
+          if ((e.target as Element).closest(".dg-colfilter, .dg-col-resize")) return;
           drag = { key: th.getAttribute("data-key")!, th, x: e.clientX, y: e.clientY, id: e.pointerId, on: false, to: 0, line: null };
         };
         const onMove = (e: PointerEvent) => {

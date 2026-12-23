@@ -1,6 +1,6 @@
 // Responsive columns: when the table is wider than its frame, the least important columns collapse and each
 // row gets an expand button that shows them in a detail row. colVis choices are not touched.
-import type { ModuleDef, ResolvedColumn } from "../core/types";
+import type { AnyModule, ModuleDef, ResolvedColumn } from "../core/types";
 import { frag, h, nextId, setTip } from "../core/util";
 import { icons } from "../dom/icons";
 
@@ -71,7 +71,11 @@ export function responsive(opts: ResponsiveOptions = {}): ModuleDef<"responsive"
           cell.toggleAttribute("data-dg-collapsed", collapsed.has(cell.getAttribute("data-key")!));
       };
 
-      const overflowing = () => frame.scrollWidth > frame.clientWidth + 1;
+      const overflowing = () => {
+        // widths locked by colResize must follow every collapsed column, or the table would never get narrower
+        (grid.module({ name: "colResize" } as AnyModule) as { refresh?(): void } | null)?.refresh?.();
+        return frame.scrollWidth > frame.clientWidth + 1;
+      };
 
       /* ---------- detail rows ---------- */
       const keyOf = (row: HTMLTableRowElement) => row.getAttribute("data-key");
