@@ -53,6 +53,11 @@ export interface Messages {
   /** banner title for action / save errors (not a load error) */
   actionFailed: string;
   openRow: string;
+  /** copy button of a `copy` column: tooltip, accessible name, feedback */
+  copy: string;
+  copyValue: (value: string) => string;
+  copied: string;
+  copyFailed: string;
 }
 
 export const en: Messages = {
@@ -105,6 +110,10 @@ export const en: Messages = {
   actionDone: "Done.",
   actionFailed: "Action failed",
   openRow: "Open row",
+  copy: "Copy",
+  copyValue: (v) => `Copy: ${v}`,
+  copied: "Copied",
+  copyFailed: "Couldn't copy. The browser refused clipboard access.",
 };
 
 export const tr: Messages = {
@@ -157,6 +166,10 @@ export const tr: Messages = {
   actionDone: "İşlem tamamlandı.",
   actionFailed: "İşlem başarısız",
   openRow: "Satırı aç",
+  copy: "Kopyala",
+  copyValue: (v) => `Kopyala: ${v}`,
+  copied: "Kopyalandı",
+  copyFailed: "Kopyalanamadı. Tarayıcı panoya yazmaya izin vermedi.",
 };
 
 /** Merges partial host messages; undefined keys never override (selectable lesson). */

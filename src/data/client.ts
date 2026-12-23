@@ -90,8 +90,10 @@ export function makeDomSource(): DataSource {
 /** Plain-text value of a cell for search. */
 export function cellSearchText(col: ResolvedColumn, row: Row): string {
   const v = col.value ? col.value(row) : getPath(row, col.data ?? col.key);
-  if (col.searchText) return col.searchText(v, row);
-  return v == null ? "" : String(v);
+  const text = col.searchText ? col.searchText(v, row) : v == null ? "" : String(v);
+  // a `sub` given as a field path is searched with the value; a function is not
+  const more = typeof col.sub === "string" ? getPath(row, col.sub) : null;
+  return more == null ? text : `${text} \u0001 ${more}`;
 }
 
 export function cellValue(col: ColumnDef, row: Row): unknown {

@@ -832,6 +832,38 @@ table.dg-table {
 .dg-user-name { font-weight: var(--dg-weight-strong); }
 .dg-sub { color: var(--dg-muted-fg); font-size: var(--dg-font-size-sm); line-height: 1.35; }
 
+/* ---------- hücre seçenekleri: sub, copy, clamp ---------- */
+.dg-cell { display: flex; flex-direction: column; min-inline-size: 0; }
+.dg-cell-main { display: flex; align-items: flex-start; gap: calc(0.25 * var(--dg-u)); min-inline-size: 0; }
+.dg-cell-value { min-inline-size: 0; }
+/* alt satır kendi yönünü okur ama hücrenin hizasında kalır */
+.dg-cell > .dg-sub { text-align: -webkit-match-parent; text-align: match-parent; }
+:where([data-align="end"]) > .dg-cell > .dg-cell-main { justify-content: flex-end; }
+:where([data-align="center"]) > .dg-cell > .dg-cell-main { justify-content: center; }
+/* responsive genişletme düğmesi blok sarmalayıcıyı alt satıra atmasın */
+.dg-expand:has(+ :is(.dg-cell, .dg-clamp)) { float: inline-start; }
+.dg-clamp:where([data-lines="1"]) { --dg-clamp: 1; }
+.dg-clamp:where([data-lines="3"]) { --dg-clamp: 3; }
+.dg-copy {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: calc(1.5 * var(--dg-u));
+  block-size: calc(1.5 * var(--dg-u));
+  margin-block: calc((var(--dg-line-height) * 1em - 1.5 * var(--dg-u)) / 2);   /* satırı büyütmez */
+  padding: 0;
+  border: 0;
+  border-radius: var(--dg-radius-xs);
+  background: transparent;
+  color: var(--dg-muted-fg);
+  cursor: pointer;
+}
+.dg-copy > svg { inline-size: calc(0.875 * var(--dg-u)); block-size: calc(0.875 * var(--dg-u)); }
+.dg-copy:hover { background: color-mix(in oklab, var(--dg-fg) 7%, transparent); color: var(--dg-fg); }
+.dg-copy:focus { outline: 2px solid transparent; }
+.dg-copy:focus-visible { outline: 2px solid var(--dg-accent-ink); outline-offset: 1px; }
+.dg-copy:where([data-state="copied"]) { color: light-dark(oklch(from var(--dg-tone-ok) min(l, 0.5) c h), var(--dg-tone-ok)); }
+
 /* ---------- TFOOT / ÖZET ---------- */
 .dg-table > tfoot > tr > :is(td, th) {
   background-color: var(--dg-head-bg);
@@ -1266,7 +1298,7 @@ table.dg-table {
 
 /* ---------- YAZDIRMA (hafif) ---------- */
 @media print {
-  .dg-toolbar, .dg-bulk, .dg-banner, .dg-footer, .dg-progress { display: none; }
+  .dg-toolbar, .dg-bulk, .dg-banner, .dg-footer, .dg-progress, .dg-copy { display: none; }
   .dg-table > :is(thead, tbody, tfoot) > tr > :is(td, th):where([data-col="select"], [data-col="actions"], [data-col="handle"]) { display: none; }
   .dg[data-dg-surface="card"] { box-shadow: none; border-radius: 0; overflow: visible; }
   .dg-scroll { overflow: visible; }

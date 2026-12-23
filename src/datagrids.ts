@@ -7,12 +7,14 @@ import { en, mergeMessages, resolveLocale, tr as trMessages, type Messages } fro
 import { config } from "./core/config";
 import { byName, byTable } from "./core/registry";
 import { fail, notice, suggest, warn } from "./core/warn";
-import { cellText, debounce, frag, getPath, h, htmlToText, nextId, toggleAttr } from "./core/util";
+import { cellText, debounce, frag, getPath, h, htmlToText, nextId, setTip, toggleAttr } from "./core/util";
 import { icons } from "./dom/icons";
 import { arraySourceDef, domSourceDef } from "./data/sources";
 import { httpError, fetchError } from "./data/errors";
 import { confirmDialog } from "./dom/dialog";
 import { installTips } from "./dom/tooltip";
+import { copyTextOf, decorateCell } from "./dom/cell";
+import { writeClipboard } from "./dom/clipboard";
 import { cellValue, runClient } from "./data/client";
 import * as columnFactories from "./columns/index";
 
@@ -1150,6 +1152,8 @@ export class Datagrid implements DatagridApi {
         th.append(btn);
       } else if (c.col === "go") th.append(h("span", { class: "dg-offscreen" }, this.messages.openRow));
       else if (c.col !== "select") th.textContent = c.title;
+      // on the sort button when there is one: the keyboard reaches it
+      if (c.headerTitle) setTip(th.querySelector(".dg-sort") ?? th, c.headerTitle, true);
       tr.append(th);
     }
     this.thead.replaceChildren(tr);
@@ -1361,7 +1365,7 @@ export class Datagrid implements DatagridApi {
     // index column depends on position
     const pos = (this.st.page - 1) * Math.max(0, this.st.pageSize) + i;
     const idxCell = tr.querySelector<HTMLTableCellElement>(":scope > td[data-col=rownum]");
-    if (idxCell && !this.isHostNode(tr)) idxCell.textContent = String(pos + 1);
+    if (idxCell && !this.isHostNode(tr)) (idxCell.querySelector(".dg-cell-value, .dg-clamp") ?? idxCell).textContent = String(pos + 1);
     for (const fn of this.rowFns) fn(tr, row, key);
   }
 
@@ -1400,7 +1404,6 @@ export class Datagrid implements DatagridApi {
       tr = document.createElement("tr");
       tr.setAttribute("data-key", key);
       const mode = this.source.cells ?? "text";
-      const text = (r: Row, path: string) => cellText(getPath(r, path), mode);
       for (const c of this.shown) {
         const td = document.createElement("td");
         td.setAttribute("data-key", c.key);
@@ -1409,7 +1412,7 @@ export class Datagrid implements DatagridApi {
         if (c.sticky) td.setAttribute("data-sticky", c.sticky);
         if (c.className) td.className = c.className;
         if (!c.visible) td.hidden = true;
-        this.fillCell(td, c, row, { row, key: c.key, index: i, position: pos, td, locale: this.locale, text }, mode);
+        this.fillCell(td, c, row, this.cellContext(row, c, i, td), mode);
         tr.append(td);
       }
       const extra = row as { DT_RowClass?: unknown; DT_RowId?: unknown };
@@ -1428,6 +1431,13 @@ export class Datagrid implements DatagridApi {
     return tr;
   }
 
+  private cellContext(row: Row, c: ResolvedColumn, index: number, td: HTMLTableCellElement): CellContext {
+    const mode = this.source.cells ?? "text";
+    const position = (this.st.page - 1) * Math.max(0, this.st.pageSize) + index;
+    const text = (r: Row, path: string) => cellText(getPath(r, path), mode);
+    return { row, key: c.key, index, position, td, locale: this.locale, text, grid: this };
+  }
+
   private fillCell(td: HTMLTableCellElement, c: ResolvedColumn, row: Row, ctx: CellContext, mode: "text" | "html"): void {
     if (c.col === "select" || c.col === "actions" || c.col === "handle") return; // modules fill these
     if (c.col === "go") {
@@ -1441,23 +1451,75 @@ export class Datagrid implements DatagridApi {
     if (mode === "html" && c.render && !c.html && typeof v === "string" && v.includes("&")) v = htmlToText(v);
     let out: unknown = c.render ? c.render(v, row, ctx) : v;
     if (out == null || out === "") out = c.defaultContent ?? null;
-    if (out == null || out === "") {
-      td.append(h("span", { class: "dg-empty-value" }, "—"));
-      return;
-    }
-    if (out instanceof Node) {
-      td.append(out);
-      return;
-    }
-    const s = String(out);
-    const asHtml = c.html ?? (c.text ? false : mode === "html");
-    if (asHtml && !c.render) td.innerHTML = s;
-    else if (asHtml && c.html) td.innerHTML = s;
+    const empty = out == null || out === "";
+    if (empty) td.append(h("span", { class: "dg-empty-value" }, "—"));
+    else if (out instanceof Node) td.append(out);
     else {
-      // an HTML-default source (yajra) escapes text on the server: show `&` instead of `&amp;`
-      td.textContent = mode === "html" && c.text && !c.render ? htmlToText(s) : s;
-      td.dir = "auto";
+      const s = String(out);
+      const asHtml = c.html ?? (c.text ? false : mode === "html");
+      if (asHtml && !c.render) td.innerHTML = s;
+      else if (asHtml && c.html) td.innerHTML = s;
+      else {
+        // an HTML-default source (yajra) escapes text on the server: show `&` instead of `&amp;`
+        td.textContent = mode === "html" && c.text && !c.render ? htmlToText(s) : s;
+        td.dir = "auto";
+      }
     }
+    if (c.sub !== undefined || c.clamp || c.copy || c.cellTitle) decorateCell(td, c, row, ctx, empty, mode, this.messages, this.copyTemplate());
+  }
+
+  /* ---------- copy button and clamp tooltip ---------- */
+
+  private copyButton: HTMLButtonElement | null = null;
+  private copyTimers = new WeakMap<HTMLButtonElement, ReturnType<typeof setTimeout>>();
+
+  /** built once; every `copy` cell clones it */
+  private copyTemplate(): HTMLButtonElement {
+    if (!this.copyButton) {
+      this.copyButton = h("button", { type: "button", class: "dg-copy", "data-dg-tip": this.messages.copy });
+      this.copyButton.append(frag(icons.copy));
+    }
+    return this.copyButton;
+  }
+
+  private async copyCell(btn: HTMLButtonElement): Promise<void> {
+    const tr = btn.closest("tr")!;
+    const key = tr.classList.contains("dg-detail-row") ? tr.getAttribute("data-detail-for") : this.keyByTr.get(tr);
+    const column = btn.closest("[data-key]")?.getAttribute("data-key");
+    const c = this.cols.find((x) => x.key === column);
+    const row = key != null ? this.rowByKeyMap.get(key) : undefined;
+    if (key == null || !c || !row) return;
+    // read at click time: the row may have changed since it was drawn
+    const text = copyTextOf(c, row, this.cellContext(row, c, this.view.indexOf(row), btn.closest("td")!), this.source.cells ?? "text");
+    if (!text) return;
+    try {
+      await writeClipboard(this.root, text);
+    } catch (error) {
+      if (this.destroyed) return;
+      this.emit("copyerror", { kind: "cell", error });
+      this.notify("error", this.messages.copyFailed);
+      return;
+    }
+    if (this.destroyed) return;
+    const show = (done: boolean) => {
+      toggleAttr(btn, "data-state", done, "copied");
+      btn.replaceChildren(frag(done ? icons.check : icons.copy));
+      setTip(btn, done ? this.messages.copied : this.messages.copy);
+    };
+    clearTimeout(this.copyTimers.get(btn));
+    show(true);
+    this.copyTimers.set(btn, setTimeout(() => show(false), 1500));
+    this.announce(this.messages.copied);
+    this.emit("copy", { kind: "cell", text, count: 1, key, column: c.key });
+  }
+
+  /** the full text becomes a tooltip only while the clamp really cuts it; measured on hover, not on render */
+  private clampTip(e: Event): void {
+    const el = (e.target as Element).closest?.<HTMLElement>(".dg-clamp[data-lines]");
+    if (!el) return;
+    const cut = el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    const text = (el.textContent ?? "").trim();
+    setTip(el, cut ? (text.length > 600 ? `${text.slice(0, 600)}…` : text) : null);
   }
 
   private stateRow(kind: string): HTMLTableRowElement {
@@ -1697,6 +1759,13 @@ export class Datagrid implements DatagridApi {
       this.updateOverflow();
       this.onVirtualScroll();
     }, { ...sig, passive: true });
+    this.tbody.addEventListener("click", (e) => {
+      const btn = (e.target as Element).closest<HTMLButtonElement>(".dg-copy");
+      if (!btn) return;
+      e.stopPropagation(); // not a row click
+      void this.copyCell(btn);
+    }, sig);
+    for (const type of ["pointerover", "focusin"]) this.tbody.addEventListener(type, (e) => this.clampTip(e), sig);
     // print renders every row (virtual window off), then restores
     window.addEventListener("beforeprint", () => {
       if (!this.virtualOn) return;

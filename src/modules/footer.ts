@@ -82,7 +82,7 @@ export function footer(opts: FooterOptions): ModuleDef<"footer", FooterApi> {
         if (agg !== "count" && c.render && (c.type === "money" || c.type === "number")) {
           const row: Row = { [c.data ?? c.key]: v };
           const text = (r: Row, p: string) => String(getPath(r, p) ?? "");
-          const out = c.render(v, row, { row, key: c.key, index: -1, position: -1, td, locale: ctx.locale, text } as CellContext);
+          const out = c.render(v, row, { row, key: c.key, index: -1, position: -1, td, locale: ctx.locale, text, grid, footer: true } as CellContext);
           if (out != null) return out instanceof Node ? out : String(out);
         }
         return h("span", { class: "dg-num", "data-sign": v < 0 ? "neg" : null }, nf.format(v));

@@ -29,6 +29,9 @@ export interface CellContext<R = Row> {
    * HTML-default source (yajra) its strings are server-escaped (`&amp;`) and may hold markup.
    */
   text(row: R, path: string): string;
+  grid: DatagridApi;
+  /** true while `footer` draws a total with the column's `render` (the row is not a data row) */
+  footer?: boolean;
 }
 
 export interface ColumnDef<R = Row> {
@@ -67,6 +70,16 @@ export interface ColumnDef<R = Row> {
   labels?: Record<string, string>;
   /** special column marker (select / actions / rownum) */
   col?: "select" | "actions" | "rownum" | "go" | "handle";
+  /** copy button next to the value. `true` = the cell's value as text; a function returns the text (empty → no button) */
+  copy?: boolean | ((row: R, ctx: CellContext<R>) => string | null | undefined);
+  /** second, muted line under the value: a row field path, or a function returning text or a Node */
+  sub?: string | ((row: R, ctx: CellContext<R>) => Node | string | number | null | undefined);
+  /** clamp the value to this many lines; while it is cut, hovering shows the full text */
+  clamp?: 1 | 2 | 3;
+  /** tooltip + accessible description of the header cell */
+  headerTitle?: string;
+  /** tooltip + accessible description of a body cell (empty → none) */
+  cellTitle?: (value: unknown, row: R, ctx: CellContext<R>) => string | null | undefined;
 }
 
 export interface Query {
@@ -329,6 +342,15 @@ export interface CoreEvents {
   filtererror: { op: "list" | "save" | "remove" | "apply"; error: unknown; filter?: SavedFilter | SavedFilterDraft };
   /** responsive: the set of collapsed columns changed */
   collapse: { columns: string[] };
+  /** something was written to the clipboard: one cell (`copy` column) or a set of rows */
+  copy: { kind: "cell" | "rows"; text: string; count: number; key?: string; column?: string };
+  copyerror: { kind: "cell" | "rows"; error: unknown };
+  /** editable cells */
+  beforeEdit: EditEvent & { cancel(): void };
+  edit: EditEvent & { response: unknown };
+  editerror: EditEvent & { error: unknown };
+  /** a column width was set (px) or given back to the layout (null) */
+  columnresize: { key: string; width: number | null };
   destroy: {};
 }
 
@@ -355,6 +377,15 @@ export interface SavedFilter {
 
 /** A record on its way to the store: no `id` yet when it is new. */
 export type SavedFilterDraft = Omit<SavedFilter, "id"> & { id?: string };
+
+/** A value changed in an editable cell; `key` is the row key, `column` the column key. */
+export interface EditEvent {
+  key: string;
+  column: string;
+  row: Row;
+  value: unknown;
+  previous: unknown;
+}
 
 /** A row move (rowReorder): page-local indexes; `offset + index` is the absolute position. */
 export interface ReorderEvent {
