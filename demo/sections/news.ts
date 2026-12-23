@@ -5,7 +5,7 @@ import type { Row } from "@/index";
 import { durumLabels, durumTones, people } from "../data";
 import { log, table, tools } from "../shared";
 
-const VERSION = "0.1.1";
+const VERSION = "0.2.0";
 
 /** One JSON response, as a server would send it. */
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -322,7 +322,7 @@ export function buildNews(): void {
   h2.textContent = `Yenilikler · ${VERSION}`;
   const lead = document.createElement("p");
   lead.className = "lead";
-  lead.textContent = `${VERSION} sürümündeki değişikliklerin her biri için canlı bir örnek. Eski sürümde nasıl davrandığı her kartın açıklamasında.`;
+  lead.textContent = `${VERSION} ile gelenler en üstte; sürüm yazmayan kartlar 0.1.1 değişiklikleri. Her biri için canlı bir örnek. Eski sürümde nasıl davrandığı her kartın açıklamasında.`;
   s.append(h2, lead);
   const list = document.createElement("div");
   list.className = "news-list";
