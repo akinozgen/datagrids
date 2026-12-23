@@ -178,6 +178,8 @@ export class Datagrid implements DatagridApi {
   private sizeSel: HTMLSelectElement | null = null;
   private live!: HTMLDivElement;
   private searchInput: HTMLInputElement | null = null;
+  /** the search box's debounce while typed text is still waiting for it */
+  private typing: { cancel(): void } | null = null;
   private countEl: HTMLElement | null = null;
   private loadingCard!: HTMLDivElement;
   private ro: ResizeObserver | null = null;
@@ -939,23 +941,35 @@ export class Datagrid implements DatagridApi {
       this.scroller.scrollTop = 0; // a new order or result set starts at its top
       // the new result count is announced like a search ("12 kayıt bulundu"), not on the restore before the first load
       if (this.st.loaded && !this.booting) this.announceAfterLoad = "found";
-      this.st.loaded && this.source.mode === "client" ? this.refreshClient() : void this.load();
+      // inside batch() the client view is not recomputed either: the caller loads once afterwards
+      if (this.st.loaded && this.source.mode === "client") {
+        if (!this.booting) this.refreshClient();
+      } else void this.load();
     }
     return { ...this.st.filters };
   }
 
   search(v?: string): string {
-    if (v !== undefined && v !== this.st.search) {
-      this.st.search = v;
-      this.st.page = 1;
-      this.scroller.scrollTop = 0; // a new order or result set starts at its top
-      if (this.searchInput && this.searchInput.value !== v) this.searchInput.value = v;
+    if (v !== undefined) {
+      const typing = this.typing;
+      typing?.cancel();
+      this.typing = null;
+      // the box follows a search set here; it also replaces text still waiting for the debounce
+      if (this.searchInput && (typing || v !== this.st.search) && this.searchInput.value !== v) this.searchInput.value = v;
       this.syncSearchUi();
-      this.announceAfterLoad = "found";
-      this.emit("search", { search: v });
-      void this.load();
+      this.applySearch(v);
     }
     return this.st.search;
+  }
+
+  private applySearch(v: string): void {
+    if (v === this.st.search) return;
+    this.st.search = v;
+    this.st.page = 1;
+    this.scroller.scrollTop = 0; // a new order or result set starts at its top
+    this.announceAfterLoad = "found";
+    this.emit("search", { search: v });
+    void this.load();
   }
 
   page(n?: number): number {
@@ -1506,9 +1520,14 @@ export class Datagrid implements DatagridApi {
       label.append(frag(icons.search), input, clear);
       const delay = opts.delay ?? (this.source?.mode === "server" ? 400 : 200);
       const min = opts.minLength ?? 0;
-      const run = debounce((v: string) => this.search(v.length < min ? "" : v), delay);
+      // typing leaves the box as it is, even below minLength
+      const run = debounce((v: string) => {
+        this.typing = null;
+        this.applySearch(v.length < min ? "" : v);
+      }, delay);
       input.addEventListener("input", () => {
         this.syncSearchUi();
+        this.typing = run;
         run(input.value);
       });
       input.addEventListener("keydown", (e) => {
