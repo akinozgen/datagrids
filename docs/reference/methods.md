@@ -44,6 +44,7 @@ Each setter returns the current value, so calling it without an argument reads i
 | `pageSize(n?)` | `number` | Sets rows per page and goes to page 1. Values above `maxPageSize` or below 0 are clamped ([DG013](/errors/DG013)); `-1` is "All" where the protocol allows it. `0` means paging is off. Fires `pagesize`. |
 | `sort(spec?)` | `SortSpec[]` | Sets the sort: `[["date", "desc"]]` or `[{ key: "date", dir: "desc" }]`; `[]` clears it. Goes to page 1, announces the new order. Fires `beforeSort` (cancelable) and `sort`. |
 | `filters(patch?)` | `Readonly<Record<string, unknown>>` | Merges `patch` into the filters (`null`, `""` or `[]` removes a key), goes to page 1 and loads. See [Filters](#filters). |
+| `clearFilters()` | `void` | Clears the search, every plain filter value (column filters included) and the module filters ([filterPanel](/modules/filter-panel) controls), goes to page 1 and loads once. Function filters stay: they belong to the page or a module (`softDeletes`). |
 | `query()` | `Query` | The current request payload, see [Query](#query). |
 | `status()` | `GridStatus` | Loading status, totals and the last error, see [GridStatus](#gridstatus). |
 | `batch(fn)` | `void` | Runs `fn` with loads and sort announcements suppressed, so several setters don't each fire a request; client-side filter changes are held too. Nothing loads afterwards on its own: call `reload()` once `fn` returns. |
@@ -173,7 +174,11 @@ returns the typed API.
 | [`colVis()`](/modules/colvis) | `grid.colVis` | `open()`, `close()`, `toggle()`, `reset()`, `count()` → `{ visible, total }` |
 | [`colReorder()`](/modules/col-reorder) | `grid.colReorder` | `order()` → keys, `move(key, to)`, `reset()`, `movable()` → columns, `messages` |
 | [`columnFilters()`](/modules/column-filters) | `grid.columnFilters` | `open(key)`, `current` (key of the open filter or `null`) |
-| [`filterPanel()`](/modules/filter-panel) | `grid.filterPanel` | `values()`, `raw()`, `set(patch, { reload? })`, `reset()`, `apply()` |
+| [`filterPanel()`](/modules/filter-panel) | `grid.filterPanel` | `values()`, `raw()`, `set(patch, { reload? })`, `reset()`, `apply()`, `fields()`, `clear(keys?, { reload? })` |
+| [`filterChips()`](/modules/filter-chips) | `grid.filterChips` | `chips()` → `{ key, label, text }[]`, `refresh()`, `clear()` |
+| [`tabs()`](/modules/tabs) | `grid.tabs` | `active()`, `apply(id, { reload? })`, `counts()`, `refreshCounts()` |
+| [`flashChanges()`](/modules/flash-changes) | `grid.flashChanges` | `flash(rowKey, columns?)` |
+| [`colResize()`](/modules/col-resize) | `grid.colResize` | `widths()`, `set(key, px \| null)`, `reset()`, `refresh()` |
 | [`urlSync()`](/modules/url-sync) | `grid.urlSync` | `link()` → shareable URL of the current view |
 | [`softDeletes()`](/modules/soft-deletes) | `grid.softDeletes` | `active()`, `toggle(on?)` |
 | [`actions()`](/modules/actions) | `grid.actions` | `run(id, key)`, `open(key)` (row menu), `items(key)` → resolved items with disabled reasons |
@@ -195,6 +200,7 @@ returns the typed API.
 | [`button.reload()`](/modules/buttons) | `grid.reloadButton` | `el` (the button) |
 | [`button.resetState()`](/modules/buttons) | `grid.resetStateButton` | `el` |
 | [`button.custom()` / `button.group()`](/modules/buttons) | `grid[name]` | `el`; `name` defaults to `button<N>` / `buttonGroup<N>` |
+| [`toolbarItem()`](/modules/toolbar-item) | `grid[name]` | `el` (`null` when the element wasn't found); `name` defaults to `toolbarItem<N>` |
 
 A module attached with `can: false` still answers on its property: every call is a no-op.
 

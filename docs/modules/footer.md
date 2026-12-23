@@ -60,6 +60,17 @@ Numbers are read the way exports read them: `exportValue` first, and numeric tex
 format (`"1.234,50"`) is understood. Sums are rounded to remove floating-point noise. On money and
 number columns the result is rendered with the column's own format.
 
+A column's `render` function is also used to draw its total on money and number columns. There is
+no data row behind that call, and `ctx.footer` is `true`, so a render that reads other fields can
+step aside:
+
+```js
+render: (value, row, ctx) => {
+  if (ctx.footer) return null; // the footer falls back to the plain number
+  return `${value} (${row.ref})`;
+},
+```
+
 ## Options
 
 | Option | Type | Default | Description |

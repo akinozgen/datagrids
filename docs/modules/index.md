@@ -38,16 +38,20 @@ Each module's API is added to the grid under the name in the "Grid API" column
 | [stateSave](/modules/state-save) | `stateSave()` | Remembers sort, page size, hidden columns | `state` | state |
 | [colVis](/modules/colvis) | `colVis()` | Show / hide columns menu | `colVis` | toolbar |
 | [colReorder](/modules/col-reorder) | `colReorder()` | Drag or move columns | `colReorder` | header, state |
+| [colResize](/modules/col-resize) | `colResize()` | Drag or keyboard column widths | `colResize` | header, state |
 | [multiSort](/modules/multi-sort) | `multiSort()` | Shift+click sorts by several columns | `multiSort` | header |
 | [columnFilters](/modules/column-filters) | `columnFilters()` | Typed filter in each header | `columnFilters` | filters, toolbar |
 | [filterPanel](/modules/filter-panel) | `filterPanel()` | Binds your own filter form | `filterPanel` | request, filters |
+| [filterChips](/modules/filter-chips) | `filterChips()` | Removable chips for the panel's values | `filterChips` | toolbar |
 | [urlSync](/modules/url-sync) | `urlSync()` | View state in the query string | `urlSync` | lifecycle |
 | [responsive](/modules/responsive) | `responsive()` | Collapse columns on narrow screens | `responsive` | render, header |
 | [lazyColumns](/modules/lazy-columns) | `lazyColumns()` | Request costly columns only when visible | `lazyColumns` | request |
 | [stickyHeader](/modules/sticky-header) | `stickyHeader()` | Header stays visible while the page scrolls | `stickyHeader` | lifecycle |
 | [filterPresets](/modules/filter-presets) | `filterPresets()` | Named filter chips | `filterPresets` | filters, toolbar, state |
+| [tabs](/modules/tabs) | `tabs()` | Views with a count per tab | `tabs` | filters, toolbar, state |
 | [savedFilters](/modules/saved-filters) | `savedFilters()` | Named filter sets people save and reuse | `savedFilters` | toolbar, filters |
 | [autoRefresh](/modules/auto-refresh) | `autoRefresh()` | Silent reload on an interval | `autoRefresh` | toolbar, lifecycle |
+| [flashChanges](/modules/flash-changes) | `flashChanges()` | Marks cells that changed on a reload | `flashChanges` | render |
 | [softDeletes](/modules/soft-deletes) | `softDeletes()` | "Show deleted" toggle | `softDeletes` | request, row, toolbar |
 | [actions](/modules/actions) | `actions()` | Row buttons and `⋯` menu | `actions` | row |
 | [selection](/modules/selection) | `selection()` | Checkboxes, select all, bulk bar | `selection` | row |
@@ -62,6 +66,7 @@ Each module's API is added to the grid under the name in the "Grid API" column
 | [button.resetState](/modules/buttons#button-resetstate) | `button.resetState()` | Reset the saved view | `resetStateButton` | toolbar |
 | [button.custom](/modules/buttons#button-custom) | `button.custom()` | Your own toolbar button | its `name` | toolbar |
 | [button.group](/modules/buttons#button-group) | `button.group()` | Toolbar dropdown | its `name` | toolbar |
+| [toolbarItem](/modules/toolbar-item) | `toolbarItem(el)` | Moves a page element into the toolbar | its `name` | toolbar |
 
 Pipelines: **request** = request middleware (adds parameters to server requests) · **filters** =
 writes the grid's filter state, which the protocol encodes · **row** = row mutator (runs after each
@@ -75,15 +80,15 @@ too, with exactly one per grid — see [Data sources](/guide/data-sources).
 ### Toolbar order
 
 Toolbar modules place themselves in a named slot with an `order` (lower first). colVis, the
-`button.*` modules, softDeletes, autoRefresh, filterPresets and savedFilters accept `slot` and `order` to move
-them. The shared Export menu (`start`, 40) moves with `slot` / `order` on the first export module
+`button.*` modules, softDeletes, autoRefresh, filterPresets, tabs, filterChips, toolbarItem and savedFilters
+accept `slot` and `order` to move them. The shared Export menu (`start`, 40) moves with `slot` / `order` on the first export module
 attached (`excel({ slot: "end" })`); the column filter chips (`filters`, 100) have a fixed place.
 
 | Slot | Default contents (order) |
 |---|---|
 | `start` | search box (0) · colVis (10) · savedFilters (15) · button.reload (20) · button.resetState (30) · Export menu (40) · button.custom (50) · button.group (60) |
 | `end` | autoRefresh (−20) · softDeletes (−10) · record count (`count: true`, 0) |
-| `filters` | filterPresets (−20) · columnFilters chips (100) |
+| `filters` | tabs (−30) · filterPresets (−20) · toolbarItem (0) · filterChips (90) · columnFilters chips (100) |
 
 ## Presets
 

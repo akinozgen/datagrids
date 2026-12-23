@@ -57,8 +57,9 @@ const can = JSON.parse(table.dataset.can);
 { id: "delete", label: "Delete", can: can.delete, /* … */ }
 ```
 
-`@json` escapes quotes and `<`, so the attribute is safe. If your page script is inline in the Blade
-view, write the boolean directly: `can: @json(auth()->user()->can('delete', App\Models\Agent::class))`.
+`@json` escapes quotes and `<`, so the attribute is safe (pass it a single variable: it
+[splits its argument at commas](/recipes/laravel-yajra#pitfalls)). If your page script is inline in
+the Blade view, write the boolean directly: `can: @js(auth()->user()->can('delete', App\Models\Agent::class))`.
 `can` also takes a function of the row: `can: (row) => row.owner_id === userId`.
 
 ### 4. Explain row-state restrictions with `disabled`
@@ -99,6 +100,30 @@ public function destroy(Agent $agent)
 
 The JSON `message` becomes the success notification. A `403` or `422` becomes an error notification
 with the server's `message` (a `5xx` with a generic text), and the row stays as it was.
+
+## A menu action or a control in the cell?
+
+For a value the user flips or picks in place, a [`column.toggle()` or
+`column.choice()`](/guide/columns#editing-in-place) can replace a menu item:
+
+| | Row action | `column.toggle()` / `column.choice()` |
+|---|---|---|
+| Use it for | doing something: approve, delete, send | setting one value: active, status |
+| Current value | shown by another column | the control itself |
+| After success | the page reloads | only the control changes (`reload: true` to reload) |
+| On failure | notification, row unchanged | notification, the control goes back |
+| Confirm, CSRF, session errors | `confirm`, `request` | `confirm`, `request` (the same `grid.action()`) |
+
+```js
+column.toggle("active", {
+  title: "Active",
+  request: { url: "/agents/{id}/active" },          // POST { active: true }
+  editable: () => can.edit,
+  disabled: (row) => (row.status === "cancelled" ? "Cancelled records can't be changed." : false),
+});
+```
+
+The same rule applies: the endpoint authorizes and validates every request.
 
 ## Host confirm and notify adapters
 

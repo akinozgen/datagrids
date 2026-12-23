@@ -168,6 +168,8 @@ Typed access: `grid.module(excel)`, `grid.module(csv)`, `grid.module(print)`. Th
 
 - **Enhanced by** [footer](/modules/footer) (`footer: true`), [colVis](/modules/colvis) (only
   visible columns are exported) and [colReorder](/modules/col-reorder) (display order).
+- **With [selection](/modules/selection#copying-the-selected-rows)**: `copyRows()` puts the
+  selected rows on the clipboard with the same columns and values.
 - **Host adapters**: the truncation notice and failures go to `notify` when one is configured
   (see [actions → Confirm and notifications](/modules/actions#confirm-and-notifications)).
 

@@ -72,17 +72,24 @@ tokens alone.
 | `serverSide({ url, protocol })` + `ssp()` · `yajra()` · `laravelPaginator()` · `dgp()` | server paging, sorting, search |
 | `fetchAll({ url })`, `arraySource(rows)`, `customSource({ mode, load })` | client-side sources (the DOM source is automatic) |
 | `stateSave()` | remembers sort, page size, visible columns (localStorage, versioned, 90-day TTL) |
+| `colResize()` · `flashChanges()` | drag or keyboard column widths · mark the cells a reload changed |
+| `tabs({ tabs })` · `filterChips()` · `toolbarItem(el)` | counted filter tabs · applied-filter chips · your own element in the toolbar |
 | `colVis()` · `colReorder()` · `responsive()` | column menu · column reordering · collapse columns into detail rows |
 | `lazyColumns()` | expensive server columns requested only while visible |
 | `stickyHeader()` · `keyboardGrid()` · `rowReorder({ onEnd })` | page-level sticky header · opt-in arrow-key grid navigation · drag/keyboard row ordering |
 | `filterPresets({ presets })` · `autoRefresh()` · `multiSort()` | named filter sets · silent periodic reload · Shift+click multi-column sort |
 | `savedFilters()` | filter sets people save and reuse (localStorage or your own store) |
 | `columnFilters()` · `filterPanel({ fields })` · `urlSync()` | typed header filters · external filter forms · shareable URLs |
-| `selection()` | persistent selection, "select all matching", bulk bar |
+| `selection()` + `copyRows()` | persistent selection, "select all matching", bulk bar, copy rows to a spreadsheet |
 | `actions({ items })` | row actions: inline buttons or a menu, permissions, confirm dialog |
 | `excel()` · `csv()` · `print()` | export menu |
 | `footer({ cols })` · `metaBind(bindings)` | totals row · response fields bound to page elements |
 | `softDeletes()` · `button.reload()` · `button.resetState()` · `button.custom()` · `button.group()` | "show deleted" toggle · toolbar buttons and menus |
+
+Columns do more than print values: `column.toggle()` and `column.choice()` save in place,
+`column.progress()` and `column.date(key, { relative: true })` format, and any column can take
+`copy`, `sub` (second line) or `clamp`. `empty` adds actions to the empty state and
+`grid.clearFilters()` resets search and filters.
 
 ## For AI agents
 

@@ -236,11 +236,27 @@ The grid writes these on its root `.dg`; style against them, never against class
 | `data-dg-nowrap` | present | `wrap: false`. |
 | `data-dg-sticky-head` | present | `maxHeight` (sticky header). |
 | `data-dg-virtual` | present | Virtual rows are active. |
+| `data-dg-resized` | `""`, `virtual` | [colResize](/modules/col-resize) holds user widths (`virtual`: the virtual-row layout is locked by the grid). |
+| `data-dg-resizing` | present | A column is being dragged. |
 | `data-bp` | `xs` (< 480 px), `sm` (< 768 px), `md` (< 1024 px), `lg` | Width of the grid root (not the viewport). At `xs` the toolbar and footer stack and the pager becomes a select. |
 
 The scroll frame also carries `data-overflow="start end"` while the table scrolls horizontally, and
 `data-busy="visible"` while a reload runs longer than 300 ms. The full DOM contract is in
 [Anatomy](/guide/anatomy).
+
+## Cell and control classes
+
+These parts add no public tokens: they use the ones above. Their markup is in
+[Anatomy](/guide/anatomy).
+
+| Class | Part |
+|---|---|
+| `.dg-cell`, `.dg-cell-main`, `.dg-cell-value`, `.dg-copy` | `sub` and `copy` cells |
+| `.dg-reltime` | relative time |
+| `.dg-meter`, `.dg-meter-bar`, `.dg-meter-fill`, `.dg-meter-text` | `column.progress()` |
+| `.dg-switch`, `.dg-switch-track`, `.dg-switch-thumb`, `.dg-switch-text`, `.dg-cell-select` | `column.toggle()`, `column.choice()` |
+| `.dg-col-resize` | column width handle |
+| `.dg-tabs`, `.dg-tab`, `.dg-tab-label`, `.dg-tab-count` | `tabs()` |
 
 ## Related
 

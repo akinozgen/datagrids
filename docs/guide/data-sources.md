@@ -83,13 +83,22 @@ rows that should feel instant.
 
 | Option | Default | Description |
 |---|---|---|
-| `url` | — | endpoint |
+| `url` | — | endpoint; a string or `() => string` |
 | `method` | `"GET"` (`"POST"` with `body`) | |
 | `dataSrc` | `data` key, or the body itself when it is an array | path or `(json) => rows` |
 | `csrf` | `configure().csrf` | send `X-CSRF-TOKEN` from `<meta name="csrf-token">` |
-| `body` | — | JSON body |
+| `body` | — | JSON body; an object or `() => object` (nothing returned → no body) |
 
-`reload()` fetches again.
+`reload()` fetches again. A function `url` or `body` is called on every load, at the moment the load
+is asked for, so a page control can change what is fetched:
+
+```js
+const source = fetchAll({
+  url: () => `/agents/${unit.value}.json`,
+  body: () => ({ from: from.value }),
+});
+unit.addEventListener("change", () => grid.reload());
+```
 
 ## Server
 

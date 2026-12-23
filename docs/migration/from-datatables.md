@@ -31,7 +31,7 @@ DataTables 3 no longer needs jQuery, so "drop jQuery" is not a reason on its own
 - **You give up:**
   - Editor, SearchPanes, SearchBuilder, RowGroup, Scroller and child rows.
   - Column header filter rows (`orderCellsTop`). Typed column filters live in a header menu instead.
-  - PDF and copy buttons. Print, then use the browser's "Save as PDF".
+  - The PDF button. Print, then use the browser's "Save as PDF".
   - The large ecosystem of third-party plug-ins and themes.
 
 ## Concept mapping
@@ -83,7 +83,7 @@ Names are DataTables 1.10's. Where 2.x / 3.x use a different name, it follows as
 | `buttons: ['csv']` / `'csvHtml5'` | `csv()` |  |
 | `buttons: ['print']` | `print()` |  |
 | `buttons: ['pdf']` / `'pdfHtml5'` | — | `print()` and the browser's "Save as PDF" |
-| `buttons: ['copy']` | — | Not in v1 |
+| `buttons: ['copy']` / `'copyHtml5'` | `copyRows()` | A [bulk action](/modules/selection) for the selected rows (`selection()`): tab-separated text and an HTML table. For one value, `copy: true` on a column |
 | `{ text, action }` button | `button.custom({ label, onClick })` | `disabled(raw)` derives the state from the last response |
 | `{ extend: 'collection', buttons }` | `button.group({ label, items })` |  |
 | A "reload" button | `button.reload()` |  |
@@ -113,6 +113,9 @@ Names are DataTables 1.10's. Where 2.x / 3.x use a different name, it follows as
 | `columns[].title`, `visible`, `searchable`, `className` | same names |  |
 | `columns[].orderable` (1.10 also accepts `sortable`) | `sortable` |  |
 | `columns[].width`, `autoWidth` | CSS | No inline widths; headers realign with a ResizeObserver |
+| ColResize plug-in (third party) | [`colResize()`](/modules/col-resize) | Drag or keyboard; widths are saved by `stateSave()` |
+| `title` attributes added in `headerCallback` / `createdCell` | `headerTitle`, `cellTitle` | The grid's own tooltip, with an accessible description |
+| A hand-written switch or `<select>` in a cell + a delegated `change` handler | [`column.toggle()`, `column.choice()`](/guide/columns#editing-in-place) | Saves, rolls back on failure, sends CSRF |
 | `columns[].defaultContent` | `defaultContent` | Text |
 | `columns[].render(data, type, row, meta)` | `render(value, row, ctx)` | Return a string or a Node. Cells are text by default; HTML is an explicit opt-in (`column.html()`) |
 | `render` branching on `type === 'export'` / `'sort'`, `orthogonal` | `exportValue(row)`, `value(row)`, `compare` |  |
@@ -366,8 +369,8 @@ enhances them. Host-wide defaults (CSRF, page sizes, confirm and toast adapters,
    untyped columns, because yajra escapes on the server.
 4. Page numbers are 1-based in every API (`grid.page(1)` is the first page).
 5. No PDF export. Use the print view and the browser's "Save as PDF".
-6. Column widths live in CSS. No inline widths, no `columns.adjust()`: a ResizeObserver keeps
-   headers aligned in tabs and modals.
+6. Column widths live in CSS. No inline widths (except the ones users drag with `colResize()`), no
+   `columns.adjust()`: a ResizeObserver keeps headers aligned in tabs and modals.
 7. No layout strings. Modules place their controls in named toolbar slots.
 8. Errors are per grid: an `error` event plus an inline error state or banner with Retry. No
    `alert()`, no global error mode. Server error text (SQL, stack traces) never reaches the UI.

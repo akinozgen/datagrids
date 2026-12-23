@@ -44,6 +44,7 @@ for starting a new language; see [Static API](/reference/static#en-tr) and
 | `noMatch` | No matching records | Eşleşen kayıt bulunamadı |
 | `noMatchText` | Try a different search term. | Farklı bir arama deneyin. |
 | `clearSearch` | Clear search | Aramayı temizle |
+| `clearFilters` | Clear filters | Filtreleri temizle |
 | `error` | Couldn't load the list | Liste yüklenemedi |
 | `errorText` | Something went wrong while loading. You can try again. | Yüklenirken bir sorun oluştu. Yeniden deneyebilirsiniz. |
 | `retry` | Retry | Yeniden dene |
@@ -56,6 +57,23 @@ for starting a new language; see [Static API](/reference/static#en-tr) and
 `search` is the placeholder, `searchLabel` the accessible name of the search box. `empty` /
 `emptyText` show when there are no rows at all, `noMatch` / `noMatchText` when a search or filter
 matches nothing. `manual*` and `load` belong to `load: "manual"`.
+
+## Copy button
+
+| Key | English (example output) | Turkish (example output) |
+|---|---|---|
+| `copy` | Copy | Kopyala |
+| `copyValue(value)` | Copy: 10.0.0.12 | Kopyala: 10.0.0.12 |
+| `copied` | Copied | Kopyalandı |
+| `copyFailed` | Couldn't copy. The browser refused clipboard access. | Kopyalanamadı. Tarayıcı panoya yazmaya izin vermedi. |
+
+The cell button's tooltip, accessible name and feedback.
+
+::: info TypeScript
+`copy`, `copyValue`, `copied`, `copyFailed` and `clearFilters` are new in `Messages`. Code that
+builds a **complete** `Messages` object (a language pack of your own) has to add them; partial
+`messages` overrides are unaffected.
+:::
 
 ## Footer and pager
 
@@ -142,6 +160,15 @@ excel({ messages: { excel: "Spreadsheet (.xlsx)" } });
 | `noMatch` | No matching columns |
 | `locked` | This column can't be hidden |
 
+### colResize
+
+| Key | English (example output) |
+|---|---|
+| `resize(col)` | Column width: Name |
+| `hint` | Drag or use the arrow keys. Double-click: automatic width |
+| `announce(col, px)` | Name: 240 pixels |
+| `reset(col)` | Name: automatic width |
+
 ### colReorder
 
 | Key | English (example output) |
@@ -150,6 +177,19 @@ excel({ messages: { excel: "Spreadsheet (.xlsx)" } });
 | `later(col)` | Move Name later |
 | `moved(col, pos, total)` | Name moved to position 2 of 6. |
 | `hint` | Drag to move |
+
+### column.toggle, column.choice
+
+Set per column with its `messages` option.
+
+| Key | English | Turkish |
+|---|---|---|
+| `on` | On | Açık |
+| `off` | Off | Kapalı |
+| `failed` | Couldn't save | Kaydedilemedi |
+| `name(column, row)` | Active: Jill Valentine | Aktif: Jill Valentine |
+
+`on` / `off` are the words of `showLabel` (a toggle's own `labels` win over the pack).
 
 ### columnFilters
 
@@ -220,6 +260,41 @@ The popover also uses the core's `loading`, `retry` and `confirmCancel` messages
 | `announceAll(n)` | All 340 matching rows selected |
 | `cleared` | Selection cleared |
 | `reset` | The filter changed; select-all was cleared |
+
+### copyRows
+
+| Key | English (example output) |
+|---|---|
+| `label` | Copy |
+| `copied(n)` | 3 rows copied |
+| `partial(n, total)` | 10 of 12 rows copied |
+| `failed` | Couldn't copy the rows |
+
+The button label is chosen when `copyRows()` is called, by the page language (`<html lang>`); the
+notifications follow the grid's locale.
+
+### tabs
+
+| Key | English (example output) |
+|---|---|
+| `label` | View |
+| `applied(label)` | View: Open |
+
+### filterChips
+
+| Key | English (example output) |
+|---|---|
+| `label` | Applied filters |
+| `remove(label)` | Remove: Unit |
+| `clearAll` | Clear all |
+
+### flashChanges
+
+| Key | English (example output) |
+|---|---|
+| `updated(n)` | 2 cells updated |
+
+Only used with `announce: true`.
 
 ### actions
 

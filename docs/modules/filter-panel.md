@@ -63,6 +63,8 @@ A field is a selector, an element, or a `FilterField` object:
 | `unchecked` | `string \| null` | Checkbox: the value while unchecked. Default `"0"` on server grids, no filter on client grids; `null` leaves the parameter out. |
 | `format` | `(v, el) => unknown` | Maps the raw value to what is sent / filtered. `null` or `undefined` leaves it out. |
 | `subscribe` | `(el, notify) => void \| (() => void)` | For widgets that don't fire native `change` events: call `notify()` when the value changed; return a cleanup function. |
+| `label` | `string` | Name shown to the user, for example on a [chip](/modules/filter-chips). See below. |
+| `empty` | `string \| string[] \| null` | The raw value that means "no filter". See below. |
 
 Controls are read like jQuery's `.val()`: a `<select>` gives its value (an array when
 `multiple`), a checkbox gives `value` / `unchecked`, a radio gives the checked value of its group,
@@ -95,6 +97,31 @@ const grid = new Datagrid("#agents", {
 document.querySelector("#apply").addEventListener("click", () => grid.filterPanel.apply());
 ```
 
+### Labels and empty values
+
+`fields()` describes each field as the controls show it, which is what
+[filterChips](/modules/filter-chips) draws from.
+
+**Label**: `label` when given, else the control's `<label>` text, else its `aria-label`, else the
+key. For radios it is the group's name: the `<fieldset>`'s `<legend>` or the radiogroup's
+`aria-label`.
+
+**Empty** is the value that filters nothing: `""`, `null`, `[]` or an unchecked checkbox. Some
+controls cannot be blank: a `<select>` without an empty option, a radio group without an empty
+choice, and `range` and `color` inputs. For those, the value they had when the grid was created
+counts as empty. Set `empty` to name another one:
+
+```js
+filterPanel({
+  fields: {
+    status: { el: "#status", empty: "all" }, // <option value="all">
+  },
+});
+```
+
+`clear()` writes these values. A field whose `el` is a container has no value of its own to read,
+so it is never counted as a filter: `clear()` leaves it alone and it gets no chip.
+
 ### Client grids
 
 On a client grid each value becomes a filter in `grid.filters()`:
@@ -126,6 +153,8 @@ Available as `grid.filterPanel` (typed: `grid.module(filterPanel)`).
 | `set(patch, { reload? })` | `void` | Writes control values (raw form), fires `change` on them so widgets follow, then reloads unless `reload: false`. |
 | `reset()` | `void` | Restores the values the controls had when the grid was created, and reloads. |
 | `apply()` | `void` | Applies the current values now (use with `auto: false`). |
+| `fields()` | `FilterFieldState[]` | Every field: `{ key, label, el, value, text, empty }`. `text` is the readable value: option or radio label text, comma-joined for a multi-select, `""` for a checked checkbox. |
+| `clear(keys?, { reload? })` | `void` | Writes the empty value into the given fields (all without `keys`), fires `change` on the ones that had a value, then reloads once unless `reload: false`. |
 
 ## Events
 
@@ -145,6 +174,10 @@ grid (`load`).
 
 ## Works with
 
+- **With [filterChips](/modules/filter-chips)**: the applied values as removable chips.
+- **With the [empty state](/guide/states-and-errors)**: [`grid.clearFilters()`](/reference/methods)
+  also empties the panel's fields. On a grid with the `empty` option, an applied panel value marks
+  an empty list as filtered and offers "Clear filters".
 - **Enhanced by** [urlSync](/modules/url-sync): the panel's fields are written to the URL as
   `f.<key>` and restored from it.
 - **With [columnFilters](/modules/column-filters) and [softDeletes](/modules/soft-deletes)**:
@@ -183,4 +216,4 @@ submit handler.
 
 ## Related
 
-- [columnFilters](/modules/column-filters) · [urlSync](/modules/url-sync) · [savedFilters](/modules/saved-filters) · [Recipe: filter panel](/recipes/filter-panel)
+- [filterChips](/modules/filter-chips) · [columnFilters](/modules/column-filters) · [urlSync](/modules/url-sync) · [savedFilters](/modules/saved-filters) · [Recipe: filter panel](/recipes/filter-panel)

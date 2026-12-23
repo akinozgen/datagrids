@@ -30,6 +30,9 @@ new Datagrid("#queue", {
 });
 ```
 
+To show what a refresh changed, add [flashChanges](/modules/flash-changes): it briefly marks the
+cells whose value is different.
+
 A tick is **skipped** while the tab is hidden (one catch-up reload runs when it becomes visible
 again), while a load is running, while a menu, panel or dialog of the grid is open, and while
 focus is in a text field, select or textarea inside the grid. A `sessionexpired` event stops the
@@ -92,4 +95,4 @@ None of its own. Each tick is a silent `grid.reload({ keepPage: true, silent: tr
 
 ## Related
 
-- [Toolbar buttons → button.reload](/modules/buttons#button-reload) · [Lifecycle](/guide/lifecycle) · [States and errors](/guide/states-and-errors)
+- [flashChanges](/modules/flash-changes) · [Toolbar buttons → button.reload](/modules/buttons#button-reload) · [Lifecycle](/guide/lifecycle) · [States and errors](/guide/states-and-errors)

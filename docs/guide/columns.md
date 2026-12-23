@@ -1,7 +1,7 @@
 ---
 title: Columns
 type: explanation
-description: Typed column factories, render functions, the text-by-default rule, export values, widths in CSS and per-column permissions.
+description: Typed column factories, render functions, the text-by-default rule, export values, copy buttons, two-line and clamped cells, relative time, progress bars, in-place editing, widths in CSS and per-column permissions.
 ---
 
 # Columns
@@ -29,6 +29,9 @@ import { column } from "@akinozgen17/datagrids";
 | `column.html(key)` | raw HTML (opt-in) | as text | text with tags stripped | search ignores markup |
 | `column.phone(key, { country, whatsapp })` | `tel:` link (+ optional WhatsApp link) | as text | text | digits normalized for the link; `country` defaults to `"90"` |
 | `column.boolean(key, { labels, showFalse })` | `.dg-bool`: ✓/✕ icon + text | false before true | label text | reads `1/0`, `true/false`, `"evet"/"hayır"`, `"yes"/"no"`, `"on"/"off"`; `labels: { true: "Active", false: "Passive" }` (default by page language); `showFalse: false` leaves false cells empty |
+| `column.progress(key, { max, label, tones })` | a bar with its value in text | numerically | number | see [Progress](#progress) |
+| `column.toggle(key, { save, request })` | a switch that saves in place | false before true | label text | see [Editing in place](#editing-in-place) |
+| `column.choice(key, { options, save, request })` | a `<select>` that saves in place | by label | label text | see [Editing in place](#editing-in-place) |
 | `column.index()` | row number (page offset aware) | — | number | not sortable or searchable |
 | `column.select()` | checkbox column | — | — | placeholder for the [selection](/modules/selection) module |
 | `column.actions()` | action buttons / menu, sticky end | — | — | placeholder for the [actions](/modules/actions) module |
@@ -107,10 +110,170 @@ text, the entities would show. With `yajra()`, leave string columns untyped (`{ 
 "Name" }`) and use typed factories for numbers, money, dates and badges, which parse the value
 instead of printing it.
 
+## Copy button
+
+`copy` puts a small, always visible button next to the value. It is a column option, so it works on
+plain `{ key }` columns and next to your own `render`:
+
+<Demo id="guide-cells" />
+
+```js
+column.text("ref", { copy: true });                       // the stored value, as text
+column.money("amount", { copy: true });                   // "12,450.00": formatted, no currency sign
+{ key: "name", title: "Name", copy: (row, ctx) => `${ctx.text(row, "name")} <${ctx.text(row, "email")}>` }
+```
+
+| `copy` | What goes on the clipboard |
+|---|---|
+| `true` on a plain, `text`, `html`, `link` or `phone` column | the stored value as text (markup stripped on HTML columns and on `yajra()`) |
+| `true` passed to `number`, `money`, `date`, `badge`, `boolean`, `progress`, `toggle` or `choice` | what the cell says: the formatted number (no currency sign), the date (with the time when the column has `time` or `relative`), the label, the progress text |
+| a function | exactly the text it returns; an empty result means no button on that row |
+
+Pass `copy` **to the factory**. `{ ...column.money("amount"), copy: true }` adds the core option to
+a finished column, which copies the raw value (`12450`), not the formatted one.
+
+A function's text is taken as it is. On an HTML-default source such as `yajra()` the row's strings
+are server-escaped, so read fields with `ctx.text(row, "field")`.
+
+The text is read when the button is clicked, not when the row was drawn. A click does not trigger
+`rowClick`. The button turns into a check mark for 1.5 s and the grid announces "Copied". If the
+browser refuses the clipboard, the grid reports it through `notify` and fires `copyerror`; success
+fires `copy` ([events](/reference/events#core-events)). Plain HTTP pages work too. To copy whole
+rows, use [`copyRows()`](/modules/selection).
+
+## Two-line cells
+
+`sub` adds a muted second line under the value:
+
+```js
+column.text("name", { sub: "unit" });                                  // a field path
+column.text("name", { sub: (row) => `${row.unit} · ${row.place}` });   // text or a DOM Node
+```
+
+An empty result (`null`, `undefined`, `""`) leaves the cell on one line. A `sub` given as a path is
+also searched by the client search; a function is not (use `searchText`). Sorting, export, print and
+copy use the main value only.
+
+## Clamping long text
+
+`clamp: 1 | 2 | 3` cuts the value to that many lines. While it really is cut, hovering or focusing
+inside it shows the full text in a tooltip (the first 600 characters). Screen readers read the whole
+value, and `print()` and the exports get the full text; the browser's own print (Ctrl+P) keeps the
+cut. Give the column a width in CSS so there is something to cut against:
+
+```css
+#agents td[data-key="brief"] .dg-clamp { max-inline-size: 20rem; }
+```
+
+## Header and cell tooltips
+
+```js
+column.money("amount", {
+  headerTitle: "Including tax",
+  cellTitle: (value, row) => (value < 0 ? `Credit of ${row.name}` : null), // empty → no tooltip
+});
+```
+
+Both use the grid's own tooltip and set the accessible description; no `title` attribute is written.
+`value` is the stored value (on an HTML-default source, strings arrive as plain text).
+
+::: info Server-rendered rows
+`copy`, `sub`, `clamp` and `cellTitle` apply to cells the grid draws. Rows adopted from an existing
+`<tbody>` ([DOM source](/guide/data-sources#dom-progressive-enhancement)) keep your markup as it is.
+:::
+
+## Relative time
+
+```js
+column.date("seen", { title: "Last seen", relative: true }); // "5 minutes ago", "yesterday"
+```
+
+The text follows elapsed time (not calendar days), works for future dates, and is refreshed once a
+minute while the page is visible. The full date and time are in the tooltip and the accessible
+description; touch screens have no hover, so add them with `sub` if people need them there. Sorting,
+search, export and copy use the absolute date. A `source: "local"` or `"dmy"` value is read in the
+browser's time zone: if your server writes times of another zone, send ISO strings with an offset.
+
+The same wording is available as a function: `column.relativeTime(date, locale, now?)`.
+
+## Progress
+
+```js
+column.progress("done");                                      // the value is a percentage
+column.progress("used", { max: "quota", label: "both" });     // "42 / 100 · 42%"
+column.progress("used", { max: 500, tones: { 0: "ok", 80: "warn", 95: "bad" } });
+```
+
+`max` is a number, a row path or a function (default `100`). `tones` maps lower bounds in percent to
+a tone, or is a function `(percent, row) => tone`. The number is always written next to the bar, so
+colour is never the only signal. Over 100 % the bar stays full while the text says the real figure.
+Without a usable `max` the cell shows the number alone. Sorting, filtering and export use the
+**value**, not the percentage.
+
+## Editing in place
+
+`column.toggle()` (an on / off switch) and `column.choice()` (a native `<select>`) save a single
+value from the cell:
+
+<Demo id="guide-edit" />
+
+### Saving
+
+Give the column **one** of `save` or `request`; without either it is read-only.
+
+```js
+// your own call: resolve = saved, reject or throw = failed
+column.toggle("active", { save: (row, value, { signal }) => api.setActive(row.id, value, { signal }) });
+
+// or a request through grid.action(): same origin, CSRF, session and error handling
+column.choice("status", {
+  options: { open: "Open", done: "Done" },
+  request: { url: "/agents/{id}/status", method: "PATCH" }, // body: { status: value }
+});
+```
+
+The control changes at once. The row object is written only after the save succeeded; if it fails,
+the control goes back and the message is shown. With `request`, the server's message (a `422`, for
+example) is shown by `grid.action()`. With `save`, the message of the thrown `Error` is shown. While
+a cell is saving, further clicks on it are ignored and the row is `aria-busy`, so
+[autoRefresh](/modules/auto-refresh) waits.
+
+### Permission, state and confirmation
+
+```js
+column.toggle("active", {
+  request: { url: "/agents/{id}/active" },
+  editable: (row) => row.canEdit,                  // false: read-only value
+  disabled: (row) => (row.locked ? "Locked record." : false), // visible, inactive, reason in a tooltip
+  confirm: "Change the status of {name}?",         // or (row, value) => "…" | null
+  success: "Saved.",                               // default: no message
+});
+```
+
+Events: `beforeEdit` (cancelable), `edit`, `editerror`.
+
+### Which value
+
+The value comes from the column's `data` path (or `value(row)`), and `save` / `request` get it back
+in the same form: a boolean for `toggle`, the option's own `value` for `choice` (a number stays a
+number). A `toggle` needs something it can read as a boolean (`1/0`, `true/false`, `"yes"/"no"`…);
+`null` or markup shows a dash. When your endpoint renders such a column as HTML (yajra), point
+`data` at the raw field: `column.toggle("active", { data: "active_raw", … })`.
+
+After a successful save only the control changes. If other cells depend on the value, pass
+`reload: true`. Array and DOM sources keep the rows they have drawn, so there call
+`grid.refreshRow(key)` in an `edit` listener instead.
+
+On a closed `<select>` the arrow and letter keys open the list instead of changing the value, so
+nothing is saved by moving through options. Under [keyboardGrid](/modules/keyboard-grid) the arrows
+move between cells.
+
 ## Widths live in CSS
 
-The grid never writes inline widths (one exception: while [virtual rows](/guide/performance#virtual-rows)
-are on, measured widths are locked in a `<colgroup>`). Size columns with CSS, keyed by `data-key`:
+The grid never writes inline widths, with two exceptions: while
+[virtual rows](/guide/performance#virtual-rows) are on, measured widths are locked in a
+`<colgroup>`, and the [colResize](/modules/col-resize) module writes the widths the user dragged. Size
+columns with CSS, keyed by `data-key`:
 
 ```css
 #agents th[data-key="ref"] { inline-size: 7rem; }
@@ -135,6 +298,9 @@ The stylesheet ships small, themeable building blocks you can return from `rende
 | `.dg-phone` | phone number, never wraps |
 | `.dg-clamp` | clamp to `--dg-clamp` lines |
 | `.dg-sub` | secondary line |
+| `.dg-cell` › `.dg-cell-main` › `.dg-cell-value` + `.dg-copy` | written by the grid around `sub` / `copy` cells |
+| `.dg-meter[data-tone]` | progress bar + text (`column.progress` uses it) |
+| `.dg-switch`, `.dg-cell-select` | editable cells (`column.toggle`, `column.choice`) |
 | `.dg-empty-value` | the muted dash for empty cells |
 
 ## Permissions and visibility

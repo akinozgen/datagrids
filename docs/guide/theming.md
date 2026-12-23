@@ -55,6 +55,17 @@ which is why every demo switches with the theme toggle — no bridge code.
 | `"light"` / `"dark"` | `data-dg-theme="light"` / `"dark"` | force |
 | `"system"` | `data-dg-theme="system"` | follow the operating system |
 
+To force a scheme on every grid, set it once before the grids are created:
+
+```js
+import { configure } from "@akinozgen17/datagrids";
+
+configure({ theme: "dark" }); // a grid's own `theme` still wins
+```
+
+It is a fixed value read at creation: to follow a theme switch in your app, prefer the page's
+`color-scheme`.
+
 ## Size and density
 
 Two independent axes, both token-only:

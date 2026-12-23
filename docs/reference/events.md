@@ -36,14 +36,20 @@ off(); // unsubscribe
 | `page` | `{ page }` | — | After the page changed, before the data loads. |
 | `pagesize` | `{ pageSize }` | — | After the page size changed (menu or `pageSize(n)`). |
 | `search` | `{ search }` | — | After the search text changed (debounced typing, Enter, Escape, clear button or `search()`). |
-| `columnchange` | `{ columns }` | — | After `setColumns()`, `setColumnVisible()` or a display-order change (`columnOrder()`, column menu, drag). `columns` is in display order. |
+| `columnchange` | `{ columns }` | — | After `setColumns()`, `setColumnVisible()`, a display-order change (`columnOrder()`, column menu, drag) or a column width change ([colResize](/modules/col-resize)). `columns` is in display order. |
 | `headrender` | `{ tr }` | — | After the header row was built: at construction, on `setColumns()`, `columnOrder()` and `use()`. Modules decorate header cells here. |
 | `destroy` | `{}` | — | During `destroy()`, after the modules were torn down and before the table is restored. |
+| `copy` | `{ kind, text, count, key?, column? }` | — | Something was written to the clipboard: one cell (`kind: "cell"`, a [`copy` column](/guide/columns#copy-button), with `key` and `column`) or selected rows (`kind: "rows"`, [`copyRows()`](/modules/selection)). |
+| `copyerror` | `{ kind, error }` | — | Copying failed (usually the browser refused the clipboard). The user is told through `notify`. |
+| `beforeEdit` | `{ key, column, row, value, previous, cancel() }` | yes | A [`toggle` or `choice` cell](/guide/columns#editing-in-place) was changed, before its confirm question and the save. |
+| `edit` | `{ key, column, row, value, previous, response }` | — | The save succeeded and the row object holds the new value. `key` is the row key, `column` the column key. |
+| `editerror` | `{ key, column, row, value, previous, error }` | — | The save failed and the control went back. |
 
 ## Module events
 
 | Event | Module | Payload | Cancelable | Fires when |
 |---|---|---|---|---|
+| `columnresize` | [colResize](/modules/col-resize) | `{ key, width }` | — | A column width was set (`width` in px) or given back to the layout (`null`): after a drag, a key press, a double click, `set()` or `reset()`. |
 | `selectionchange` | [selection](/modules/selection) | `{ count, keys, all }` | — | After the selection changed (checkbox, page checkbox, "select all matching", API calls, clearing on a query change). `all` is `true` while every matching row is selected. |
 | `beforeAction` | [actions](/modules/actions) | `{ id, key, row, cancel() }` | yes | A row action was chosen, before its confirm dialog. |
 | `action` | [actions](/modules/actions) | `{ id, key, row }` | — | The action's request or handler finished without an error (not for `href` actions, which navigate). |

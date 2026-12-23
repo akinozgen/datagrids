@@ -57,6 +57,7 @@ When none of `label`, `labelledBy` and `title` is set, a `<caption>` in the tabl
 | `pageSizes` | `number[]` | `[10, 25, 50, 100]` *global* | Choices in the page-size menu. `-1` is shown as "All" and is accepted only when the protocol allows it (`ssp({ allowAll: true })`). The current `pageSize` is added when it is missing. |
 | `maxPageSize` | `number` | `1000` *global* | Upper limit for `grid.pageSize(n)` (larger values are clamped with [DG013](/errors/DG013)) and the row limit of a server-side `exportRows("all")`. |
 | `paging` | `boolean` | `true` | `false` shows every row on one page: no pager, no page-size menu (`grid.pageSize()` returns `0`). |
+| `pager` | `boolean` | `true` | `false` keeps paging (`pageSize`, `grid.page(n)`, keyboard page keys) but draws no pager. The record info and the page-size menu stay. |
 | `rowKey` | `string \| (row) => string` | `row.id ?? row.DT_RowId` | Row identity: a dotted path or a function. Keys drive selection, `refreshRow`, `removeRow`, row actions and focus keeping. Missing keys fall back to the position with [DG003](/errors/DG003). |
 
 ## Search & sort
@@ -78,6 +79,14 @@ When none of `label`, `labelledBy` and `title` is set, a `<caption>` in the tabl
 | `virtual` | `boolean \| number` | automatic at 300 rows | Virtual rows render only the visible window. They switch on when the rendered view has at least 300 rows (a number sets another threshold); `false` turns them off. `true` behaves like the default. The scroll area is then limited to `maxHeight` (default `70vh`). |
 | `maxHeight` | `string` (CSS length) | — | Limits the scroll area's height and makes the header row sticky (`data-dg-sticky-head`), e.g. `"60vh"`. |
 
+## Empty state
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `empty` | `EmptyOptions` | — | Actions for the empty list, and filter-aware behaviour. `{}` is enough to switch the latter on; without the option the empty state is the plain one. See [States & errors](/guide/states-and-errors#empty-list-actions). |
+| `empty.actions` | `EmptyAction[]` | `[]` | `{ label, id?, icon?, variant?, href?, target?, onClick?(grid), when?, can? }`. `when`: `"empty"` (default, the list has no records), `"filtered"` (nothing matches) or `"always"`. `variant`: `"primary"` or `"ghost"`. `can: false` removes the button. |
+| `empty.clear` | `boolean` | `true` | The built-in **Clear filters** / **Clear search** button of a filtered empty list. |
+
 ## Appearance
 
 | Option | Type | Default | Description |
@@ -87,7 +96,7 @@ When none of `label`, `labelledBy` and `title` is set, a `<caption>` in the tabl
 | `description` | `string` | — | Muted line under the card heading (card surface only). |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Font and control size (13 px body at `md`). |
 | `density` | `"compact" \| "normal" \| "comfortable"` | `"normal"` | Row height and cell padding, independent of `size`. |
-| `theme` | `"light" \| "dark" \| "system"` | inherited | Forces a color scheme. By default the grid follows the host's `color-scheme`. |
+| `theme` | `"light" \| "dark" \| "system"` | inherited *global* | Forces a color scheme. By default the grid follows the host's `color-scheme`. |
 | `head` | `"caps" \| "sentence"` | `"caps"` | Header style: small uppercase or sentence case. Caps needs `<html lang>` ([DG011](/errors/DG011)). |
 | `striped` | `boolean` | `false` | Zebra rows. |
 | `wrap` | `boolean` | `true` | `false` keeps every cell on one line (`white-space: nowrap`). |

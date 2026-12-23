@@ -17,7 +17,8 @@ once, in one load. The pressed chip always reflects the current filters, whoever
 Use it when a few filter combinations cover most visits ("my open items", "overdue this week").
 The chips are a shortcut on top of the real filters, so people can still fine-tune with the
 [filter panel](/modules/filter-panel) or [column filters](/modules/column-filters). For sets that people
-name and save themselves, use [savedFilters](/modules/saved-filters).
+name and save themselves, use [savedFilters](/modules/saved-filters). For a segmented strip with
+a count on each view, use [tabs](/modules/tabs).
 
 ## Usage
 
@@ -113,4 +114,4 @@ form fields and called `table.ajax.reload()`. (SearchPanes is a different, facet
 
 ## Related
 
-- [filterPanel](/modules/filter-panel) · [urlSync](/modules/url-sync) · [stateSave](/modules/state-save) · [savedFilters](/modules/saved-filters)
+- [tabs](/modules/tabs) · [filterPanel](/modules/filter-panel) · [urlSync](/modules/url-sync) · [stateSave](/modules/state-save) · [savedFilters](/modules/saved-filters)

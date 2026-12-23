@@ -195,6 +195,36 @@ Without `name`, yajra would put the alias `agent_name` into a `WHERE` clause, wh
 
 The full wire format is in [Protocol: ssp](/protocol/ssp).
 
+## Pitfalls
+
+### The stylesheet looks broken after your build
+
+Copy the package's CSS into your public assets (or load it as a separate file) **without minifying
+it again**. It ships minified, and older CSS minifiers in asset pipelines rewrite or drop modern
+values such as `light-dark()`, `oklch(from …)` and `color-mix()`: colours go wrong or disappear,
+often only in the production build.
+
+```js
+// webpack.mix.js: copy, don't combine or minify
+mix.copy("node_modules/@akinozgen17/datagrids/dist/datagrids.css", "public/vendor/datagrids.css");
+```
+
+### `@json()` splits its argument at commas
+
+Blade's `@json` treats a comma as the start of its second parameter, so an expression such as
+`@json(route('agents.approve', '__ID__'))` or `@json(auth()->user()->can('delete', Agent::class))`
+is cut apart. In a script, write permission flags and URL templates with `@js(…)`:
+
+```blade
+<script>
+  const can = { delete: @js(auth()->user()->can('delete', App\Models\Agent::class)) };
+  const approveUrl = @js(str_replace('__ID__', '{id}', route('agents.approve', '__ID__')));
+</script>
+```
+
+`route()` URL-encodes `{id}`, so generate the URL with a placeholder such as `__ID__` and swap it for
+the grid's `{id}` afterwards.
+
 ## Notes
 
 - **"All" in the page-size menu:** yajra accepts `length=-1`. The grid sends it only when you opt in

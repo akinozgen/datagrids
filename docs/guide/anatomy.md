@@ -45,6 +45,7 @@ end-to-end tests. Internal custom properties (`--dg-_*`) and undocumented elemen
     <div class="dg-scroll" role="region" aria-labelledby="…" tabindex="0">  <!-- tabindex only while it overflows -->
       <table class="dg-table" aria-busy="true">    <!-- YOUR table, same element -->
         <caption>…</caption>                        <!-- yours, kept -->
+        <colgroup class="dg-cols">…</colgroup>      <!-- only with virtual rows or colResize widths -->
         <thead>
           <tr>
             <th scope="col" data-key="amount" data-align="end" aria-sort="descending">
@@ -86,6 +87,54 @@ end-to-end tests. Internal custom properties (`--dg-_*`) and undocumented elemen
 </div>
 ```
 
+## Cell and toolbar parts
+
+```html
+<!-- a column with `sub` and/or `copy` -->
+<td data-key="name">
+  <div class="dg-cell">
+    <div class="dg-cell-main">
+      <span class="dg-cell-value">…</span>
+      <button type="button" class="dg-copy" aria-label="Copy: …" data-state="copied"><svg/></button>
+    </div>
+    <div class="dg-sub">…</div>
+  </div>
+</td>
+
+<span class="dg-clamp" data-lines="2">…</span>                          <!-- clamp -->
+<time class="dg-reltime" datetime="…" data-dg-rel="en" dir="auto">…</time>  <!-- relative date -->
+
+<span class="dg-meter" data-tone="warn" data-over>                     <!-- column.progress -->
+  <span class="dg-meter-bar" aria-hidden="true"><span class="dg-meter-fill"></span></span>
+  <span class="dg-meter-text">42%</span>
+</span>
+
+<button type="button" class="dg-switch" role="switch" aria-checked="true" aria-label="Active: …">
+  <span class="dg-switch-track"><span class="dg-switch-thumb"></span></span>
+  <span class="dg-switch-text">On</span>                               <!-- showLabel -->
+</button>
+<select class="dg-select dg-cell-select" aria-label="Status: …">…</select>
+
+<th data-key="name" data-dg-resizable>…
+  <span class="dg-col-resize" role="separator" tabindex="0" aria-orientation="vertical"></span>
+</th>
+
+<div class="dg-tabs" role="group" data-active>
+  <button type="button" class="dg-tab" data-tab="open" data-tone="info" aria-pressed="true">
+    <span class="dg-tab-label">Open</span><span class="dg-tab-count">12</span>
+  </button>
+</div>
+<div class="dg-filter-chips" role="group" aria-label="Applied filters">  <!-- filterChips -->
+  <span class="dg-filter-chip" data-chip="unit">
+    <span class="dg-filter-chip-col">Unit</span> <span class="dg-filter-chip-value">R.P.D.</span>
+    <button type="button" class="dg-filter-chip-x" aria-label="Remove: Unit"><svg/></button>
+  </span>
+</div>
+
+<td data-dg-flash>…</td>                                               <!-- flashChanges, briefly -->
+<div class="dg-state-actions"><a class="dg-btn" data-variant="primary">…</a></div>  <!-- empty.actions -->
+```
+
 ## Rules
 
 1. **State is an attribute, never a class.** Root: `data-state`. Rows: `data-selected`, `data-tone`,
@@ -109,9 +158,11 @@ end-to-end tests. Internal custom properties (`--dg-_*`) and undocumented elemen
 9. **Virtual rows** (≥ 300 rows in view): the root gets `data-dg-virtual`, `.dg-scroll` scrolls
    vertically (`max-block-size: var(--dg-max-h, 70vh)`), the header is sticky, off-screen rows are
    replaced by two `tr.dg-spacer` rows and the table carries `aria-rowcount` / rows `aria-rowindex`.
-10. **Width lock:** while virtual rows are on, measured widths are written to
+10. **Width lock:** while virtual rows are on, or once a user has resized a column
+    ([colResize](/modules/col-resize)), widths are written to
     `<colgroup class="dg-cols"><col style="inline-size:…">` with `table-layout: fixed` — the only inline
-    widths the grid ever writes. They are removed when the mode ends.
+    widths the grid ever writes. They are removed when the mode ends or the widths are reset. (A
+    progress bar's fill is a data ratio, set as the `--dg-meter` custom property.)
 11. **Skip link:** `a.dg-skip` sits before the scroll container, is visible only on focus and jumps to
     the `[tabindex="-1"]` anchor after the table.
 12. **Loading:** the first load shows `.dg-state[data-kind="loading"]` in the body; reloads show a

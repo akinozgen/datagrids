@@ -30,10 +30,11 @@ import { Datagrid, column, configure, find, reload, upgrade } from "@akinozgen17
 | Export | Kind | See |
 |---|---|---|
 | `Datagrid` | class (`new Datagrid(table, options)`, `Datagrid.get()`) | [Grid options](/reference/options), [Instance methods](/reference/methods) |
-| `column` | namespace: `text`, `html`, `number`, `money`, `date`, `badge`, `link`, `phone`, `boolean`, `index`, `actions`, `select`; helpers `parseDate`, `parseBool` | [Column options](/reference/columns) |
+| `column` | namespace: `text`, `html`, `number`, `money`, `date`, `badge`, `link`, `phone`, `boolean`, `progress`, `toggle`, `choice`, `index`, `actions`, `select`; helpers `parseDate`, `parseBool`, `relativeTime` | [Column options](/reference/columns) |
 | `arraySource`, `domSource`, `fetchAll`, `customSource`, `sourceModule` | data source modules | [Data sources](/guide/data-sources) |
 | `serverSide`, `ssp`, `yajra`, `dgp`, `laravelPaginator` | server source and protocols | [Server protocols](/guide/server-protocols) |
-| `stateSave`, `colVis`, `colReorder`, `columnFilters`, `filterPanel`, `filterPresets`, `savedFilters`, `urlSync`, `softDeletes`, `actions`, `selection`, `excel`, `csv`, `print`, `footer`, `metaBind`, `responsive`, `lazyColumns`, `stickyHeader`, `keyboardGrid`, `rowReorder`, `multiSort`, `autoRefresh` | feature modules | [Modules](/modules/) |
+| `stateSave`, `colVis`, `colReorder`, `columnFilters`, `filterPanel`, `filterPresets`, `savedFilters`, `urlSync`, `softDeletes`, `actions`, `selection`, `excel`, `csv`, `print`, `footer`, `metaBind`, `responsive`, `lazyColumns`, `stickyHeader`, `keyboardGrid`, `rowReorder`, `multiSort`, `autoRefresh`, `colResize`, `tabs`, `flashChanges`, `filterChips`, `toolbarItem` | feature modules | [Modules](/modules/) |
+| `copyRows`, `copyRowsToClipboard` | a bulk action that copies the selected rows, and the same for rows you pass | [selection](/modules/selection) |
 | `reorderColumn`, `REORDER_KEY` | the drag-handle column for `rowReorder()` and its key (`"__reorder"`) | [rowReorder](/modules/row-reorder) |
 | `button` | namespace: `reload`, `resetState`, `custom`, `group` | [Buttons](/modules/buttons) |
 | `configure`, `config` | global defaults | [below](#configure) |
@@ -98,11 +99,12 @@ Sets host-wide defaults and returns the resulting config. Keys you leave out (or
 | `pageSize` | `25` | Default rows per page. |
 | `pageSizes` | `[10, 25, 50, 100]` | Default page-size menu. |
 | `maxPageSize` | `1000` | Default page size limit and server "export all" row limit. |
+| `theme` | — (inherit) | `"light"`, `"dark"` or `"system"`: the default [`theme`](/reference/options#appearance) of grids. |
 | `warnings` | `true` | Development messages: coded console warnings, module warnings and the server error "Details" disclosure. Turn off in production. |
 | `errorMode` | `"inline"` | `"inline"`, `"silent"` or `"throw"`; see [Grid options](/reference/options#loading). |
 
 **When a grid reads them:** the host adapters (`confirm`, `notify`, `csrf`, `laravel`, `timeout`,
-`onSessionExpired`, `fetch`, `isError`), `messages`, `locale`, `pageSize` and `pageSizes` are read when a grid is
+`onSessionExpired`, `fetch`, `isError`), `messages`, `locale`, `pageSize`, `pageSizes` and `theme` are read when a grid is
 created, so call `configure()` before creating grids. `errorMode`, `maxPageSize` and `warnings` are
 read when they are needed and also affect existing grids.
 

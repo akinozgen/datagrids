@@ -1,7 +1,7 @@
 ---
 title: States & errors
 type: explanation
-description: The loading, empty, no-match, error and manual states, the busy indicator on reloads, error banners, retry, errorMode and the data-state attribute.
+description: The loading, empty, no-match, error and manual states, empty-list actions and clearing filters, the busy indicator on reloads, error banners, retry, errorMode and the data-state attribute.
 ---
 
 # States & errors
@@ -23,6 +23,44 @@ A grid is always in exactly one state, shown in the table body and mirrored on t
 after 300 ms (so fast responses don't flash), the frame gets `data-busy="visible"`: the rows dim and a
 floating "Loading…" card appears in the visible part of the body. `reload({ silent: true })` skips the
 visual part and only sets `aria-busy`.
+
+## Empty list actions
+
+The `empty` option adds buttons to the empty state and makes it aware of filters the grid cannot see:
+
+```js
+new Datagrid("#agents", {
+  columns,
+  empty: {
+    actions: [
+      { label: "New agent", href: "/agents/create", variant: "primary" },      // the list has no records
+      { label: "Show all units", when: "filtered", onClick: showAllUnits },    // nothing matches
+    ],
+  },
+});
+```
+
+| Situation | Title | Buttons |
+|---|---|---|
+| no records | "No records" | actions with `when: "empty"` (default) or `"always"` |
+| a search or filter matches nothing | "No matching records" | **Clear filters** (or **Clear search** when only the search is set), then actions with `when: "filtered"` or `"always"` |
+
+With `empty` (`empty: {}` is enough):
+
+- [filterPanel](/modules/filter-panel) values count as filters, on server grids too, where they are
+  request parameters;
+- a function filter of the page or a module (such as `softDeletes`) does not turn a client list
+  with no records at all into "no match";
+- **Clear filters** calls `grid.clearFilters()`; `clear: false` removes the built-in button.
+
+Without the option the empty state has its plain behaviour: the search and `grid.filters()` decide
+"no match", and only **Clear search** is offered.
+
+`grid.clearFilters()` is available on every grid: it clears the search, the plain filter values and
+the filter panel controls, then loads once. Function filters are left alone.
+
+The same empty or error row stays in place across reloads that change nothing it shows, so focus on
+its button survives a silent refresh.
 
 ## Errors
 

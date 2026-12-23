@@ -29,6 +29,12 @@ stop, arrow keys between cells).
 | Errors | blocking error state and error banners use `role="alert"` and offer **Retry** as a button |
 | Scroll container | focusable (`tabindex="0"`) only while it actually overflows, so keyboard users can scroll it |
 | Hidden columns | real `hidden` cells — not announced, not focusable |
+| Copy button | always visible; its name includes the value ("Copy: …"), success is announced |
+| Switch in a cell | a `button` with `role="switch"` and `aria-checked`, named "Column: row"; `aria-busy` while saving, `aria-disabled` with the reason as its description |
+| Choice in a cell | a native `<select>` named the same way |
+| Progress | the bar is decorative (`aria-hidden`); the figure is text |
+| Relative time, clamped text | the full date is the accessible description; clamped text is read in full |
+| Tabs, filter chips | a named `group` of buttons with `aria-pressed` (the [tabs](/modules/tabs) do not use `tablist`: they filter one table); each chip has a "Remove: …" button |
 | Row states | selection is a checkbox per row with a name like "Select: Jill Valentine"; muted/deleted rows keep their text |
 
 ## Keyboard
@@ -43,6 +49,8 @@ stop, arrow keys between cells).
 | Selection | <kbd>Space</kbd> on a row checkbox; the header checkbox selects the page (mixed state when partial); <kbd>Shift</kbd>+click selects a range |
 | Confirm dialog | native `<dialog>`: focus is trapped, <kbd>Esc</kbd> cancels; for destructive actions focus starts on **Cancel** |
 | [keyboardGrid](/modules/keyboard-grid) (opt-in) | one tab stop; arrow keys between cells (mirrored in RTL), <kbd>Home</kbd> / <kbd>End</kbd> in the row, <kbd>Ctrl</kbd>+<kbd>Home</kbd> / <kbd>End</kbd> to the corners, <kbd>PageUp</kbd> / <kbd>PageDown</kbd> change the page, <kbd>Enter</kbd> / <kbd>F2</kbd> into a cell with several controls, <kbd>Esc</kbd> back |
+| Switch / choice in a cell | <kbd>Space</kbd> / <kbd>Enter</kbd> flips a switch; on a closed choice the arrow and letter keys open the list instead of changing the value |
+| [colResize](/modules/col-resize) handle | focusable separator: <kbd>←</kbd> <kbd>→</kbd> resize by 16 px (<kbd>Shift</kbd>: 1 px), <kbd>Home</kbd> narrowest, <kbd>Enter</kbd> / <kbd>Space</kbd> automatic width; the new width is announced |
 | [rowReorder](/modules/row-reorder) handle | <kbd>Space</kbd> / <kbd>Enter</kbd> picks the row up, arrow keys move it, <kbd>Space</kbd> / <kbd>Enter</kbd> drops, <kbd>Esc</kbd> cancels; every step is announced |
 
 Focus survives re-renders: the pager keeps focus on the same control after a page change, a closed
@@ -57,12 +65,18 @@ runs (`aria-busy` on the row).
   focus rings use `:focus-visible` and the accent ring.
 - **Target size:** on touch screens (`pointer: coarse`) controls grow to 44 px.
 - **Reduced motion:** animations stop under `prefers-reduced-motion: reduce`.
-- **Forced colors:** Windows High Contrast keeps structure with real borders and system colors.
+- **Forced colors:** Windows High Contrast keeps structure with real borders and system colors (the
+  switch's thumb position, the progress bar and the change flash outline included).
+- **Colour is never the only signal:** a switch moves its thumb, a progress bar has its number, a
+  flashed cell gets an outline.
 - **Zoom and text size:** all sizes derive from `rem` (`--dg-rem`), and a wide table scrolls inside
   its own region instead of widening the page.
 
 ## Known limitations
 
+- **Cell tooltips.** The full text of a clamped cell and the full date of a relative time show on
+  hover; plain text in a cell takes no keyboard focus, and touch screens have no equivalent. Screen
+  readers get both. Put what everyone needs to see in the cell (`sub`).
 - **Virtual rows.** When a single view holds 300 rows or more (for example a page size of 500, or a
   client grid without paging), only the rows in and near the viewport are in the DOM. Screen readers
   then navigate the rendered rows only; `aria-rowcount` and `aria-rowindex` tell them the real size and

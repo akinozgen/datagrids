@@ -34,7 +34,7 @@ No bundler: `dist/datagrids.css` + `dist/datagrids.global.js` → everything on 
 ## Mental model
 
 - **Grid** = one `<table>` + `columns`. `new Datagrid(tableOrSelector, options)`. Never a giant config.
-- **Columns** = typed factories `column.text/number/money/date/badge/link/phone/boolean/html/index/select/actions`.
+- **Columns** = typed factories `column.text/number/money/date/badge/link/phone/boolean/progress/toggle/choice/html/index/select/actions`.
 - **Modules** = immutable definitions from factories (`stateSave()`), attached with `use: [ ... ]`; arrays nest
   (a preset is an array). Module API appears on the grid under the module's name (`grid.state`).
 - **Pipelines** modules plug into: request middleware, row mutators, toolbar slots, state contributions,
@@ -82,6 +82,8 @@ Put the data source in `use: [...]` (or chain `.use(source)`: it replaces the de
 | `pageSizes` | `number[]` | `[10,25,50,100]` | `-1` = "All" (only if the protocol `allowAll`) |
 | `maxPageSize` | `number` | 1000 | clamps page sizes (DG013) |
 | `paging` | `boolean` | `true` | `false` = one view with every row |
+| `pager` | `boolean` | `true` | `false` = paging stays, no pager drawn (info and page size stay) |
+| `empty` | `{ actions?, clear? }` | — | `actions: [{ label, id?, icon?, variant?: "primary"\|"ghost", href?, target?, onClick(grid)?, when?: "empty"\|"filtered"\|"always", can? }]`; `clear` (true) = built-in Clear filters / Clear search. `{}` is enough to make filterPanel values count as "no match" |
 | `sort` | `[["key","asc"\|"desc"]]` or `[{key,dir}]` | none | `[]` = no sort (ssp otherwise sends `[[0,'asc']]`) |
 | `search` | `boolean \| { delay, minLength, placeholder }` | on; delay 400 ms server / 200 ms client | Enter = now, Esc = clear |
 | `load` | `"eager" \| "visible" \| "manual"` | `"eager"` | visible = IntersectionObserver |
@@ -95,7 +97,7 @@ Put the data source in `use: [...]` (or chain `.use(source)`: it replaces the de
 | `surface` | `"plain" \| "card"` | plain | |
 | `size` | `"sm" \| "md" \| "lg"` | md | |
 | `density` | `"compact" \| "normal" \| "comfortable"` | normal | rows 28/36/44 px |
-| `theme` | `"light" \| "dark" \| "system"` | inherit page `color-scheme` | |
+| `theme` | `"light" \| "dark" \| "system"` | `configure({ theme })`, else inherit page `color-scheme` | |
 | `head` | `"caps" \| "sentence"` | caps | caps needs `<html lang>` (DG011) |
 | `striped`, `wrap`, `count` | `boolean` | false, true, false | `count` shows "N records" |
 | `rowTone` | `(row) => "ok"\|"warn"\|"bad"\|"info"\|"muted"\|…` | — | `tr[data-tone]` |
@@ -110,7 +112,8 @@ Unknown options warn (DG001) with hints for legacy names (`ajax`, `serverSide`, 
 ColumnDef: `key` (required), `data` (dotted path, default key), `name` (server column name), `title`,
 `type`, `sortable`, `sortKey` (client sort field), `searchable`, `visible`, `hideable`, `exportable`,
 `align` (`start|end|center`), `className`, `defaultContent`, `can` (false → column does not exist anywhere),
-`html` / `text` (render mode), `sticky` (`start|end`), `render(value,row,ctx)` → `Node|string|number|null` (`ctx`: `row, key, index, position, td, locale, text(row, path)`; `value` is text already, `ctx.text` decodes other fields of escaped yajra rows),
+`html` / `text` (render mode), `sticky` (`start|end`), `render(value,row,ctx)` → `Node|string|number|null` (`ctx`: `row, key, index, position, td, locale, text(row, path), grid, footer?`; `value` is text already, `ctx.text` decodes other fields of escaped yajra rows),
+`copy` (`true` | `(row,ctx) => text`: copy button), `sub` (row path | `(row,ctx) => text|Node`: muted second line; a path is searched), `clamp` (1|2|3 lines, tooltip while cut), `headerTitle`, `cellTitle(value,row,ctx)`,
 `lazy` (server-computed on demand, see `lazyColumns`), `value(row)`, `compare(a,b)`, `searchText(value,row)`, `exportValue(row)`, `exportType`
 (`string|number|money|date|boolean`), `exportFormat`, `labels`.
 
@@ -120,11 +123,14 @@ ColumnDef: `key` (required), `data` (dotted path, default key), `name` (server c
 | `column.html(key)` | — | raw HTML (opt-in); search/export strip tags |
 | `column.number(key)` | `decimals`, `locale`, `source: "number"\|"tr"` | end-aligned, numeric sort, exports number; `number` (default) reads `"1.500"` as 1.5, `tr` as 1500 |
 | `column.money(key)` | `currency` (TRY), `decimals` (2), `locale`, `source: "number"\|"tr"\|"html"` | `.dg-money` |
-| `column.date(key)` | `time`, `timeZone`, `locale`, `source: "iso"\|"local"\|"dmy"` | exports real date |
+| `column.date(key)` | `time`, `timeZone`, `locale`, `source: "iso"\|"local"\|"dmy"`, `relative` | exports real date; `relative: true` = "2 hours ago", refreshed each minute (also `column.relativeTime(date, locale, now?)`) |
 | `column.badge(key)` | `labels`, `tones` | `.dg-chip[data-tone]` |
 | `column.link(key)` | `href: "/x/{id}" \| (row) => url`, `target` | values URL-encoded; safe schemes only |
 | `column.phone(key)` | `country` ("90"), `whatsapp` | `tel:` link (+ WhatsApp link), digits normalized |
 | `column.boolean(key)` | `labels: { true, false }`, `showFalse` (true) | ✓/✕ icon + text; reads 1/0, true/false, evet/hayır, yes/no, on/off |
+| `column.progress(key)` | `max` (100; number \| row path \| fn), `label` ("percent"\|"value"\|"both"\|false\|fn), `tones` ({lowerPercent: tone} \| fn), `decimals`, `locale`, `source` | bar + text; sorts/exports the value, not the percent |
+| `column.toggle(key)` | `save` \| `request`, `editable`, `disabled`, `confirm`, `success`, `reload`, `rowLabel`, `isError`, `messages`, `labels`, `showLabel` | switch that saves in place (see below) |
+| `column.choice(key, { options })` | `options` (`[{value,label,disabled?}]` \| `{value: label}` \| `(row) => []`), `placeholder` ("—"), + the toggle options | `<select>` that saves in place |
 | `column.index()` | — | row number (page offset aware) |
 | `column.select()` | — | required by `selection()` |
 | `column.actions()` | — | required by `actions()`; sticky end |
@@ -134,13 +140,33 @@ ssp, dgp, laravelPaginator → text; `yajra()` → HTML (server escapes); DOM so
 number/money/date format with the grid `locale` (money in `TRY`) unless the column gets `locale`/`currency`. Widths: CSS only
 (`#t th[data-key="ref"]{inline-size:7rem}`), never inline.
 
+### Editable cells and cell options
+
+```js
+column.toggle("active", { request: { url: "/agents/{id}/active" } })   // body { active: true }; POST
+column.choice("status", { options: { open: "Open", done: "Done" },
+  save: (row, value, { signal }) => api.setStatus(row.id, value, { signal }) })
+column.text("ip", { copy: true, sub: "vendor" })
+column.money("amount", { copy: true })            // pass copy TO the factory: copies "12,450.00"
+```
+
+- `toggle` / `choice` need `save` or `request` (else read-only). Optimistic: the row object is written only after
+  success; failure restores the control and shows the message. Clicks during a save are ignored.
+- `request` goes through `grid.action()` (`method` POST|PUT|PATCH|DELETE, default body `{ [data]: value }`, `{field}` in url).
+  `confirm`: `"{name}?"` or `(row, value) => string | null`. `editable(row)` false = read-only; `disabled(row)` = reason.
+- Only the control changes on success. Other cells depend on it → `reload: true` (server); array/DOM sources →
+  `grid.refreshRow(key)` in the `edit` event.
+- `toggle` needs a boolean-readable value (`null`/markup → dash); yajra HTML column → `data: "raw_field"`.
+- `copy` / `sub` / `clamp` / `cellTitle` / `render` don't apply to rows adopted from an existing `<tbody>`.
+- A `copy` function's text is used as is (yajra: read fields with `ctx.text`).
+
 ## Data sources
 
 | Factory | Mode | Options |
 |---|---|---|
 | `arraySource(rows)` / `data: rows` | client | — |
 | `domSource()` (automatic when `<tbody>` has rows) | client | `<th data-dg-key data-dg-type="number\|money" data-dg-sortable="false" data-dg-searchable data-dg-visible data-dg-hideable data-dg-export data-dg-align>`; `td[data-order]` |
-| `fetchAll({ url, method, dataSrc, csrf, body })` | client | one request |
+| `fetchAll({ url, method, dataSrc, csrf, body })` | client | one request; `url` / `body` may be functions, called on every load |
 | `serverSide({ url, protocol, method, params, headers, csrf, timeout, fetch, seed })` | server | `.params(fn)` derives a new def |
 | `customSource({ mode, load(query, { signal, grid, middlewares, host }) })` | either | return `{ rows, total, filtered, hasMore?, meta? }` |
 
@@ -170,10 +196,15 @@ matched by sequence, never by `draw`), `credentials:"same-origin"`, strips `quer
 | `savedFilters()` | `grid.savedFilters`: `list()`, `active()`, `apply(id)`, `save(name,{id})`, `rename(id,name)`, `remove(id)`, `refresh()`, `open()`, `close()` | — (chained `.use()`: attach the data source before it) | `store { list, save, remove }` (sync/async; default localStorage), `key`, `include` (["search"]; add "sort"), `prepare(values, filter)`, `slot` ("start"), `order` (15), `messages` — user-named filter sets, record `{ id, name, values: { panel?, filters?, search?, sort? }, readonly? }`; control values at page load count as "no filter"; events `beforeFilterApply`, `filterapply`, `beforeFilterSave`, `filtersave`, `beforeFilterRemove`, `filterremove`, `filtererror` |
 | `multiSort()` | `grid.multiSort`: `toggle(key)` | — | `max` (3), `messages` — Shift+click / Shift+Enter adds a sort key, again flips, third time removes; rank badges; `laravelPaginator()` sends only the first key |
 | `columnFilters()` | — | — | `columns` (keys), `options` ({key:[{value,label}]}), `messages` |
-| `filterPanel({ fields })` | `grid.filterPanel`: `values()`, `raw()`, `set(patch,{reload})`, `reset()`, `apply()` | — | `fields: { param: "#sel" \| el \| { el, value, unchecked, format(v,el), subscribe(el,notify) } }`, `auto` (true), `debounce` (250) |
+| `filterPanel({ fields })` | `grid.filterPanel`: `values()`, `raw()`, `set(patch,{reload})`, `reset()`, `apply()`, `fields()`, `clear(keys?,{reload})` | — | `fields: { param: "#sel" \| el \| { el, value, unchecked, format(v,el), subscribe(el,notify), label, empty } }`, `auto` (true), `debounce` (250) |
+| `filterChips()` | `grid.filterChips`: `chips()`, `refresh()`, `clear()` | `filterPanel` | `exclude`, `groups: { name: { label, keys, text?(values) } }`, `clearAll` (true), `onChange(chips)`, `slot` ("filters"), `order` (90), `messages` — chips for the applied panel values; "Clear all" empties only fields that have a chip |
+| `tabs({ tabs })` | `grid.tabs`: `active()`, `apply(id,{reload})`, `counts()`, `refreshCounts()` | — | `tabs: [{ id, label, values, default?, tone?, can? }]`, `counts` (response path \| `(raw, grid) => ({id: n})`, may return a promise), `target` ("panel"\|"grid"), `label`, `slot` ("filters"), `order` (-30), `messages` — segmented filter strip with count badges |
+| `flashChanges()` | `grid.flashChanges`: `flash(rowKey, columns?)` | — | `columns`, `newRows` (false), `duration` (1600), `announce` (false), `messages` — marks cells whose value changed on a reload of the same view |
+| `colResize()` | `grid.colResize`: `widths()`, `set(key, px\|null)`, `reset()`, `refresh()` | — | `columns`, `min` (56), `max` (2000), `messages` — drag / arrow keys (16 px, Shift 1) / double click = automatic; saved by stateSave; fires `columnresize`; special and sticky columns never |
+| `toolbarItem(selectorOrEl)` | `grid[name].el` | — | `slot` ("filters"), `order`, `name` (default `toolbarItem<N>`), `can` — moves a page element into the toolbar; destroy puts it back |
 | `urlSync()` | `grid.urlSync`: `link()` | — | `keys`, `namespace` (string \| true), `mode` ("replace" \| "push") — `?q= &sort=-date &page= &f.<key>=` |
 | `softDeletes()` | `grid.softDeletes`: `active()`, `toggle(on?)` | — | `param` ("_deleted"), `value` (1), `field` (`deleted`/`deleted_at`), `label`, `initial`, `slot` ("end"), `order` (-10) |
-| `selection()` | `grid.selection`: `get()`, `keys()`, `payload()`, `count()`, `isAll()`, `isSelected(k)`, `select(k)`, `deselect(k)`, `toggle(k)`, `clear()`, `selectPage()`, `deselectPage()`, `selectAllMatching()` | `column.select()` | `mode` ("multi"\|"single"), `acrossPages` (true), `selectAllMatching` (true), `label(row)`, `bulk: false \| { actions: [{ id, label, icon, tone, can, onClick(payload, grid, selection) }] }`, `messages` |
+| `selection()` | `grid.selection`: `get()`, `keys()`, `payload()`, `count()`, `isAll()`, `isSelected(k)`, `select(k)`, `deselect(k)`, `toggle(k)`, `clear()`, `selectPage()`, `deselectPage()`, `selectAllMatching()` | `column.select()` | `mode` ("multi"\|"single"), `acrossPages` (true), `selectAllMatching` (true), `label(row)`, `bulk: false \| { actions: [{ id, label, icon, tone, can, onClick(payload, grid, selection, button) }] }`, `messages`; no permitted action → no bulk bar. Built-in action: `copyRows({ header, id, label, can, messages })` (selected rows as TSV + HTML table); `copyRowsToClipboard(grid, rows)` for your own rows |
 | `actions({ items })` | `grid.actions`: `run(id,key)`, `open(key)`, `items(key)` | `column.actions()` | `items`, `inline` (2), `buttonGroup` (true: joined group, aligned rows), `sticky` ("end"\|false), `field` (server permission map), `reasons`, `rowLabel(row)`, `messages`; enabled `href` items are real `<a>` (plain click → confirm/beforeAction, modified/middle click native) |
 | `excel()` | `grid.excel`: `download()`, `blob()` | — | `filename`, `sheetName`, + export options |
 | `csv()` | `grid.csv`: `download()`, `text()` | — | `filename`, `delimiter` (";" for tr, else ","), `bom` (true), + export options |
@@ -216,7 +247,7 @@ const countBadge = () => Object.freeze({
 ModuleDef: `name`, `kind` ("source"|"feature"|"toolbar"|"export"), `slot?`, `requires?`, `enforce?` ("pre"|"post"),
 `can?`, `source?`, `setup(ctx)` → `{ api?, destroy? }`. ctx: `grid`, `root`, `table`, `messages`, `host`, `locale`,
 `signal`, `on`, `toolbar({slot,order,el})`, `row((tr,row,key)=>…)`, `request(mw, "pre"|"post")`,
-`state({key,save,load})`, `above(el)`, `layer(el)`, `announce(msg)`, `requestRender()`, `ready(fn)`.
+`state({key,save,load})`, `filter({ active, clear })` (own filters for `clearFilters()` / `empty`), `above(el)`, `layer(el)`, `announce(msg)`, `requestRender()`, `ready(fn)`.
 Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → registration order → `post`; call `next(req)` once.
 
 ## Instance methods (complete)
@@ -227,6 +258,7 @@ Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → regis
 | `reload({ keepPage?, silent? })` | default page 1; silent = no busy card |
 | `search(v?)`, `page(n?)`, `pageSize(n?)`, `sort(spec?)` | getters/setters; setters load; `search(v)` also replaces text still being typed in the search box |
 | `filters(patch?)` | `{ key: value \| [any of] \| { op, value } \| (v,row)=>bool \| null }`; non-column keys = page params (server) |
+| `clearFilters()` | search + plain filter values + filterPanel controls, one load; function filters stay |
 | `query()` | `{ page, pageSize, sort, search, filters, columns, sortDefault, pristine }` |
 | `columns()`, `setColumns(defs)`, `setColumnVisible(key, bool)` | |
 | `columnOrder(keys?)` | display order (get/set); requests keep definition order |
@@ -252,7 +284,7 @@ Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → regis
 `preset(name, (table) => modules)` · `en`, `tr` message packs · `VERSION`.
 
 `configure` keys: `confirm(msg, opts) → Promise<bool>`, `notify(kind, msg)`, `csrf` (false), `laravel` (true), `timeout`
-(30000), `onSessionExpired(err)`, `fetch`, `isError(body, res)` (action 2xx failure rule), `messages`, `locale`, `pageSize` (25), `pageSizes`, `maxPageSize` (1000),
+(30000), `onSessionExpired(err)`, `fetch`, `isError(body, res)` (action 2xx failure rule), `messages`, `locale`, `pageSize` (25), `pageSizes`, `maxPageSize` (1000), `theme` ("light"|"dark"|"system"),
 `warnings` (true), `errorMode` ("inline"). Read at grid creation, except `errorMode`, `maxPageSize`, `warnings` (read when needed, so they reach existing grids too).
 
 ## Events (complete)
@@ -271,7 +303,10 @@ Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → regis
 | `beforePage` / `page` | `{ page, cancel() }` / `{ page }` | ✓ / |
 | `pagesize` | `{ pageSize }` | |
 | `search` | `{ search }` | |
-| `columnchange` | `{ columns }` | |
+| `columnchange` | `{ columns }` (also after a colResize width change) | |
+| `columnresize` | `{ key, width }` (px or null; colResize) | |
+| `copy` / `copyerror` | `{ kind: "cell"\|"rows", text, count, key?, column? }` / `{ kind, error }` | |
+| `beforeEdit` / `edit` / `editerror` | `{ key, column, row, value, previous, cancel() }` / `+ response` / `+ error` | ✓ / / |
 | `headrender` | `{ tr }` | |
 | `selectionchange` | `{ count, keys, all }` | |
 | `collapse` | `{ columns }` (responsive module) | |
@@ -371,6 +406,10 @@ location.href = "/agents/export?" + new URLSearchParams({ q: JSON.stringify(grid
 | `footerCallback` | `footer({ cols })` |
 | `select` extension | `selection()` + `column.select()` |
 | `colReorder` | `colReorder()` |
+| ColResize plug-in | `colResize()` |
+| `buttons: ['copy']` | `copyRows()` (bulk action); one cell: column `copy` |
+| switch / `<select>` in a cell + `change` handler | `column.toggle()` / `column.choice()` |
+| `title` attributes on cells | `headerTitle` / `cellTitle` |
 | `responsive` | `responsive()` (detail rows, `collapse` event) |
 | `fixedHeader` | `stickyHeader()` (or `maxHeight` + CSS sticky) |
 | `keys` (KeyTable) | `keyboardGrid()` |
@@ -389,7 +428,7 @@ location.href = "/agents/export?" + new URLSearchParams({ q: JSON.stringify(grid
 | `buttons: ['pdf']` | `print()` + browser "Save as PDF" |
 
 Not in v1: RowGroup, SearchPanes, SearchBuilder, Scroller, FixedColumns, child rows, header filter rows,
-copy, PDF, 1.9 server protocol (`sEcho`, `iDisplayStart`).
+PDF, 1.9 server protocol (`sEcho`, `iDisplayStart`).
 
 ## Gotchas
 
@@ -406,6 +445,12 @@ copy, PDF, 1.9 server protocol (`sEcho`, `iDisplayStart`).
 - `reload()` on array/DOM sources keeps `setData`/`addRows`/`removeRow` edits; `addRows` is ignored in server mode.
 - SSP endpoints receive `columns[]` in definition order, hidden included, even after reordering.
 - Inside tabs/modals use `load: "visible"`; there is no `columns.adjust()` (ResizeObserver handles it).
+- Copy works on plain HTTP pages too; a server-side "all matching" copy there can be refused by the browser if
+  the request is slow (a visible error, `copyerror`).
+- A `selection()` without permitted bulk actions draws no bulk bar (since 0.3.0); checkboxes and the API work.
+- `colResize()` with virtual rows: the grid keeps the locked layout, user widths go on top, no column absorbs the rest.
+- TypeScript: a hand-built **complete** `Messages` or `CellContext` object needs the new keys (`copy`, `copyValue`,
+  `copied`, `copyFailed`, `clearFilters`; `grid`); partial `messages` overrides don't.
 - `selection()` needs `column.select()`; `actions()` needs `column.actions()`; `button.resetState()` needs `stateSave()`.
 - Session expiry fires `sessionexpired`; handle it once with `configure({ onSessionExpired })`.
 - Module definitions are immutable: create once, use on many grids; `serverSide(...).params(fn)` returns a new one.

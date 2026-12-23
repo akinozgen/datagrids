@@ -34,9 +34,19 @@ new Datagrid("#agents", { label: "Field agents", columns, data: rows, use: [keyb
 | `Ctrl` + `Home` / `End` | First cell of the header / last cell of the last row |
 | `PageUp` / `PageDown` | Previous / next page (focus lands on the first row) |
 | `Enter` / `F2` | Into a cell that holds several controls; `Esc` goes back to the cell |
+| `Tab` / `Shift+Tab` | Inside such a cell: to its next / previous control; after the last one, out of the grid |
 
 A cell with exactly one control (a sort button, a checkbox, a link) passes focus straight to it.
 Clicking a cell makes it the active cell.
+
+A column's copy button and a [colResize](/modules/col-resize) handle are controls too:
+
+- a cell with a copy button and nothing else focuses the button; with a link as well, the cell is
+  focused and `Enter` steps inside;
+- a non-sortable header with a resize handle focuses the handle, and `←` / `→` then resize the
+  column. Leave with `↓` or `End`;
+- on a sortable header, `Enter` reaches the sort button and `Tab` goes on to the filter button and
+  the handle ([details](/modules/col-resize#with-keyboardgrid)).
 
 ## Options
 

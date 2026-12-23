@@ -33,7 +33,7 @@ key (`id`, else `DT_RowId`, or your `rowKey`).
 
 ### 2. Post the payload with `grid.action()`
 
-Each bulk action gets `(payload, grid, selection)`. Hand the payload to
+Each bulk action gets `(payload, grid, selection, button)`. Hand the payload to
 [`grid.action()`](/reference/methods) — it asks for confirmation, sends JSON with the CSRF header,
 reports the result and reloads the grid (keeping the page) unless you say `reload: false`:
 
@@ -49,6 +49,21 @@ onClick: async (payload, grid, sel) => {
 
 Return the promise (an `async` function does): the bar keeps its buttons disabled until it settles,
 so nobody double-submits.
+
+### Copying the selected rows
+
+For "paste it into a spreadsheet or an e-mail" you need no endpoint: add `copyRows()` next to your
+own actions.
+
+```js
+import { selection, copyRows } from "@akinozgen17/datagrids";
+
+selection({ bulk: { actions: [copyRows(), /* … */] } });
+```
+
+It copies the selected rows as tab-separated text and as an HTML table, with the columns and values
+an export would have. With "all matching" on a server grid it fetches the rows first (one request, at
+most `maxPageSize`). See [selection](/modules/selection).
 
 ### 3. Handle both shapes on the server
 
@@ -112,6 +127,8 @@ searches differently, it acts on rows the user never saw.
 
 ## Notes
 
+- **No actions, no bar:** when `bulk.actions` is empty (or every action has `can: false`) the bar is
+  not drawn at all. Checkboxes and the selection API keep working.
 - **Page filters are in `payload.query.params`.** Rebuild "all matching" from them on the server
   together with `search` and `filters`; no need to send the form values separately.
 - **"All matching" resets itself** when the search, filters or page parameters change, or when the

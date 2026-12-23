@@ -79,6 +79,8 @@ Available as `grid.responsive` (typed: `grid.module(responsive)`).
 
 - **With [colVis](/modules/colvis)**: independent. colVis decides which columns exist on screen;
   responsive only collapses visible ones and never changes the user's choices.
+- **With [colResize](/modules/col-resize)**: when widened columns push the table past its frame,
+  columns collapse to make it fit.
 - **Export**: collapsed columns are still visible columns, so [exports](/modules/export) include
   them.
 - **Virtual rows** (`virtual: true`): collapsing is switched off while rows are virtualized.

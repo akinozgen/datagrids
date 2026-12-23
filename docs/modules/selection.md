@@ -8,9 +8,15 @@ since: 0.1.0
 # selection
 
 Adds a checkbox to every row, keeps the selection across pages, offers **Select all N matching**
-once a page is fully selected, and shows a bulk-action bar above the table.
+once a page is fully selected, and shows a bulk-action bar above the table when it has actions.
 
 <Demo id="mod-selection-bulk" />
+
+::: warning Changed in 0.3.0
+A `selection()` without a permitted bulk action draws **no bar**: no counter, no "Select all N
+matching" offer and no "Clear selection" button. The checkboxes and the whole API, including
+`selectAllMatching()`, work as before.
+:::
 
 Single mode — one row at a time, no bulk bar:
 
@@ -51,6 +57,50 @@ const grid = new Datagrid("#agents", {
 
 Returning a promise from `onClick` keeps the bar's buttons disabled until it settles.
 [`grid.action()`](/reference/methods) adds the CSRF header, shows the result and reloads.
+
+### Copying the selected rows
+
+`copyRows()` is a ready-made bulk action. It puts the selected rows on the clipboard as
+tab-separated text and as an HTML table, the two formats spreadsheets and rich-text editors
+usually accept on paste.
+
+```js
+import { selection, copyRows } from "@akinozgen17/datagrids";
+
+selection({ bulk: { actions: [copyRows()] } });
+```
+
+<Demo id="mod-copy-rows" />
+
+- **Columns and values** are those of an [export](/modules/export): visible, exportable columns
+  in display order, `exportValue` when a column has one, and a title line first (`header: false`
+  leaves it out). Numbers have no thousands separator and use the locale's decimal mark.
+- **Order**: selected rows that are not in view come first, in the order they were picked, then
+  the ones in view, as shown.
+- **Select all N matching**: the rows are fetched like an export with `scope: "all"`: one request,
+  capped at `maxPageSize`.
+- **Feedback**: on success the button shows a check mark for a moment and `notify` gets
+  `success`. When fewer rows were copied than are selected, a visible warning says so (`notify`
+  with `info` if you have one, a banner otherwise). When none of the selected rows is known to
+  the grid, the clipboard is left alone and an error is reported.
+- **Formula guard**: a text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is
+  prefixed with `'`, in both formats. Line breaks and tabs inside a cell become spaces.
+- **Plain HTTP**: without a secure context the grid falls back to the browser's older copy
+  command. When a server grid has to fetch all matching rows first and the request is slow, the
+  browser may refuse the copy; an error is shown.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `header` | `boolean` | `true` | First line with the column titles. |
+| `id` | `string` | `"copy"` | Action id. |
+| `label` | `string` | "Copy" | Button text, chosen from `<html lang>`. |
+| `messages` | `Partial<CopyRowsMessages>` | locale (`en` / `tr`) | `label`, `copied(n)`, `partial(n, total)`, `failed`. |
+| `can` | `boolean` | `true` | Permission flag: `false` → no button. |
+
+To copy rows of your own choosing, `copyRowsToClipboard(grid, rows, options)` does the same and
+resolves with the number of rows (`0` when there are none or the browser refused). Call it
+directly from a click handler. Both fire the `copy` event (`{ kind: "rows", text, count }`) or
+`copyerror`.
 
 ### The payload
 
@@ -93,7 +143,7 @@ $ids = $request->boolean('all')
 | `acrossPages` | `boolean` | `true` | Keep selections when the page changes; `false` drops off-page keys. |
 | `selectAllMatching` | `boolean` | `true` | Offer "Select all N matching" (multi mode with `acrossPages`). |
 | `label` | `(row) => string` | the first text column's value | Row name in the checkbox's accessible name ("Select: Jill Valentine"). |
-| `bulk` | `false \| { actions?: BulkAction[] }` | a bar without actions | The persistent bar above the table; `false` removes it. |
+| `bulk` | `false \| { actions?: BulkAction[] }` | no actions, so no bar | The persistent bar above the table, drawn when at least one action is permitted; `false` removes it. |
 | `messages` | `Partial<SelectionMessages>` | locale (`en` / `tr`) | Bar texts, checkbox names and announcements. |
 | `can` | `boolean` | `true` | Permission flag: `false` → no checkboxes, no bar. |
 
@@ -106,7 +156,7 @@ $ids = $request->boolean('all')
 | `icon` | icon name or SVG string | Built-in icon (`check`, `trash`, `download`, `send`, …) or a trusted inline SVG. |
 | `tone` | `"danger"` | Red once something is selected. |
 | `can` | `boolean` | `false` → the button does not exist. |
-| `onClick` | `(payload, grid, selection) => void \| Promise` | Runs with the current payload. |
+| `onClick` | `(payload, grid, selection, button?) => void \| Promise` | Runs with the current payload; `button` is the one that was clicked. |
 
 ## API added to the grid
 
@@ -135,7 +185,7 @@ Available as `grid.selection` (typed: `grid.module(selection)`).
 
 - **Row mutator**: a checkbox in each `column.select()` cell; `data-selected` on selected rows.
 - **Header**: the page checkbox (multi mode).
-- **Above the table**: the bulk bar.
+- **Above the table**: the bulk bar, when there is an action.
 - **Lifecycle**: checks before each load and after each render whether an "all" selection still
   stands for the same query; on client grids it drops keys of rows that no longer exist.
 
@@ -152,7 +202,7 @@ Available as `grid.selection` (typed: `grid.module(selection)`).
 
 - Native checkboxes with names: "Select: Jill Valentine" per row, "Select all on this page" in
   the header (with the indeterminate state).
-- The bar is a labelled group ("Selection") and stays in place even with nothing selected, so the
+- The bar is a labelled group ("Selection"). It stays in place even with nothing selected, so the
   layout never jumps; its actions are disabled until something is selected.
 - Changes are announced politely: "3 rows selected", "All 941 matching rows selected",
   "Selection cleared".
@@ -174,8 +224,9 @@ Available as `grid.selection` (typed: `grid.module(selection)`).
 
 - **Selections vanish when the page changes.** The rows have no key (a console warning says so);
   set `rowKey`. Or `acrossPages: false` is set.
-- **"Select all N matching" never shows up.** It appears only when the whole page is selected and
-  more rows match than are on the page, in multi mode.
+- **There is no bulk bar.** No bulk action is configured, or none is permitted.
+- **"Select all N matching" never shows up.** It is part of the bulk bar, and appears only when
+  the whole page is selected and more rows match than are on the page, in multi mode.
 - **The "all" selection was cleared after typing a search.** By design: it stood for a different
   set of rows. Picked keys are kept.
 - **`keys()` returns only 10 keys in "all" mode.** Only the loaded rows are known; send

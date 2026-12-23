@@ -1,7 +1,7 @@
 ---
 title: Column options
 type: reference
-description: Every ColumnDef field, every column factory (column.text … column.select, column.boolean) with its extra options and defaults, and the cell render-mode rules.
+description: Every ColumnDef field, every column factory (column.text … column.select, column.boolean, column.progress, column.toggle, column.choice) with its extra options and defaults, and the cell render-mode rules.
 ---
 
 # Column options
@@ -37,7 +37,7 @@ Cells are text by default; HTML is an explicit opt-in.
 | `html` | `boolean` | — | `true` writes the value (or a string returned by `render`) as HTML. |
 | `text` | `boolean` | — | `true` forces text even when the source defaults to HTML. |
 | `sticky` | `"start" \| "end"` | — | Pins the column to an edge while the table scrolls horizontally. |
-| `render` | `(value, row, ctx) => Node \| string \| number \| null` | — | Cell content. A `Node` is appended as is; a string or number is written as text unless the column has `html: true`; `null`, `undefined` or `""` falls back to `defaultContent`. `ctx` is `{ row, key, index, position, td, locale, text }`: `key` is the column key, `index` the position in the view, `position` = page offset + index, `locale` the grid's locale. `value` already arrives as text; `ctx.text(row, path)` gives any other field as text too (on an HTML-default source such as `yajra()` the row's strings are server-escaped and may hold markup; the row itself is never changed). |
+| `render` | `(value, row, ctx) => Node \| string \| number \| null` | — | Cell content. A `Node` is appended as is; a string or number is written as text unless the column has `html: true`; `null`, `undefined` or `""` falls back to `defaultContent`. `ctx` is a [CellContext](#cellcontext): `key` is the column key, `index` the position in the view, `position` = page offset + index, `locale` the grid's locale. `value` already arrives as text; `ctx.text(row, path)` gives any other field as text too (on an HTML-default source such as `yajra()` the row's strings are server-escaped and may hold markup; the row itself is never changed). |
 | `value` | `(row) => unknown` | — | Computed value; replaces the `data` lookup for render, search, client sort and client filters. |
 | `compare` | `(a, b) => number` | collation of `locale` | Client sort comparator for two values. |
 | `searchText` | `(value, row) => string` | `String(value)` | Text the client search matches against. |
@@ -45,10 +45,30 @@ Cells are text by default; HTML is an explicit opt-in.
 | `exportType` | `"string" \| "number" \| "money" \| "date" \| "boolean"` | from `type`, else inferred | Cell type in Excel; numbers and dates stay real numbers and dates. |
 | `exportFormat` | `string` | by type | Excel number format, e.g. `"#,##0.00"`, `"dd.mm.yyyy"`. |
 | `labels` | `Record<string, string>` | — | Value → label map. Used by badge columns, column filters and export. |
+| `copy` | `boolean \| (row, ctx) => string \| null` | — | A copy button next to the value. `true` copies the cell's value as text (typed factories that receive it copy their formatted text, see [Columns](/guide/columns#copy-button)); a function's text is taken as it is, and an empty one means no button. |
+| `sub` | `string \| (row, ctx) => Node \| string \| number \| null` | — | Muted second line: a row path (also searched in client mode) or a function. Empty → one line. |
+| `clamp` | `1 \| 2 \| 3` | — | Cuts the value to this many lines; hovering shows the full text while it is cut. |
+| `headerTitle` | `string` | — | Tooltip and accessible description of the header cell. |
+| `cellTitle` | `(value, row, ctx) => string \| null` | — | Tooltip and accessible description of a body cell. |
 | `col` | `"select" \| "actions" \| "rownum" \| "go" \| "handle"` | — | Marks a special column filled by the core or a module. Set by `column.select()`, `column.actions()`, `column.index()`, `reorderColumn()` and the `rowClick` option; don't set it yourself. |
 
 Special columns (with `col`) are not sortable, searchable, hideable or exportable unless you say
 otherwise, keep their position when columns are reordered, and are left out of exports.
+
+## CellContext
+
+What `render`, `copy`, `sub` and `cellTitle` receive as `ctx`:
+
+| Field | Type | Description |
+|---|---|---|
+| `row` | `Row` | The row object, as received. |
+| `key` | `string` | The column key. |
+| `index` / `position` | `number` | Position in the view / page offset + index. |
+| `td` | `HTMLTableCellElement` | The cell. |
+| `locale` | `string` | The grid's locale. |
+| `text(row, path)` | `string` | A field as plain text (decodes the escaped strings of `yajra()`). |
+| `grid` | `DatagridApi` | The grid. |
+| `footer` | `boolean` | `true` while the [footer](/modules/footer) module draws a total with the column's `render`; `row` is not a data row then: `if (ctx.footer) return …`. |
 
 ## Render mode
 
@@ -144,6 +164,7 @@ escaped.
 | `time` | `boolean` | `false` | Adds the time (`HH:MM`) in a second span. |
 | `timeZone` | `string` (IANA) | browser zone | Zone used for display, e.g. `"Europe/Istanbul"`. |
 | `locale` | `string` | grid locale | `Intl.DateTimeFormat` locale (day, month, year as 2-digit/2-digit/numeric). |
+| `relative` | `boolean` | `false` | Shows "2 hours ago" / "in 3 days" instead of the date, refreshed every minute; the full date and time are in the tooltip. Sorting, search, export and copy stay absolute. |
 
 | Sets | Value |
 |---|---|
@@ -152,7 +173,13 @@ escaped.
 | `exportType` / `exportFormat` | `"date"` / `"dd.mm.yyyy"` (`"dd.mm.yyyy hh:mm"` with `time`) |
 | `exportValue` | a `Date` |
 | `searchText` | the formatted date |
-| render | `<span class="dg-date">` (+ `<span class="dg-date-time">`) |
+| render | `<span class="dg-date">` (+ `<span class="dg-date-time">`); with `relative`, `<time class="dg-reltime" datetime="…">` |
+
+## column.relativeTime(date, locale, now?)
+
+The wording behind `relative`, for your own code: `column.relativeTime(new Date(row.seen), "en")`.
+It goes by elapsed time (under 45 s is "now", then minutes, hours, days, months, years) and returns
+`""` for an invalid date. `now` is a timestamp in ms (default `Date.now()`).
 
 ## column.badge(key, options?)
 
@@ -211,6 +238,74 @@ Values are read as booleans: `1` / `0`, `true` / `false`, `"on"` / `"off"`, `"ev
 | `compare` | false before true; empty values first |
 | `searchText` / `exportValue` | the label |
 | render | `<span class="dg-bool" data-value="true\|false">` with an icon and `.dg-bool-text` |
+
+## column.progress(key, options?)
+
+| Extra option | Type | Default | Description |
+|---|---|---|---|
+| `max` | `number \| string \| (row) => number` | `100` | The full amount: a number, a row path or a function. |
+| `label` | `"percent" \| "value" \| "both" \| false \| (value, max, percent) => string` | `"percent"` | Text next to the bar: `42%`, `42 / 100`, both, or (with `false`) the percentage off screen for screen readers only. |
+| `tones` | `Record<number, Tone> \| (percent, row) => Tone` | — | Lower bounds in percent (`{ 0: "ok", 80: "warn" }`) or a function. |
+| `decimals` | `number` | 0 to 2 as needed | Fraction digits of the value. |
+| `locale` | `string` | grid locale | Number and percent format. |
+| `source` | `"number" \| "tr"` | `"number"` | How strings are read, as in `column.number()`. |
+
+| Sets | Value |
+|---|---|
+| `type` | `"number"` (column filters offer number operators) |
+| `compare` / `exportValue` | the value, not the percentage |
+| `exportType` | `"number"` |
+| render | `<span class="dg-meter" data-tone="…">` with a decorative bar and `.dg-meter-text`; `data-over` above 100 %. No usable `max` (missing or ≤ 0): the number alone. Unreadable value: empty. |
+
+## Editable columns
+
+`column.toggle()` and `column.choice()` share these options. Without `save` or `request` the column
+is read-only (and a development notice says so). See the
+[guide](/guide/columns#editing-in-place) for behaviour.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `save` | `(row, value, ctx) => unknown` | — | Your own save: resolve = saved, reject / throw = failed. `ctx` is `{ grid, key, column, previous, signal }` (`key`: row key, `column`: column key; `signal` aborts when the grid is destroyed). Wins over `request`. |
+| `request` | `{ url, method?, body? }` | — | Sent with [`grid.action()`](/reference/methods#actions-and-host-adapters). `{field}` in `url` is URL-encoded; `method` `"POST"` (default), `"PUT"`, `"PATCH"` or `"DELETE"`; `body` an object or `(row, value) => object`, default `{ [data path]: value }`. |
+| `editable` | `boolean \| (row) => boolean` | `true` | Permission: `false` shows the value read-only. |
+| `disabled` | `(row) => boolean \| string` | — | Row state: visible but inactive; a string is the reason shown. |
+| `confirm` | `string \| (row, value) => string \| { message, …ConfirmOptions } \| null` | — | Asked before saving; a string may hold `{field}` placeholders. |
+| `success` | `string \| (row, value) => string` | — | Success message for `grid.notify`. |
+| `reload` | `boolean` | `false` | After a save, reload the page silently. |
+| `rowLabel` | `(row) => string` | first visible data column | Row part of the control's accessible name ("Active: Jill Valentine"). |
+| `isError` | `(body, res) => boolean \| string` | `configure({ isError })` | A 2xx response that still failed (`request` only). |
+| `messages` | `Partial<{ on, off, failed, name }>` | en / tr | See [Messages](/reference/messages#column-toggle-column-choice). |
+
+As with any column, `can: false` removes it.
+
+## column.toggle(key, options?)
+
+The options above plus those of `column.boolean()` (`labels`, `showFalse`, used by the read-only
+view, search, export and the on / off words), and:
+
+| Extra option | Type | Default | Description |
+|---|---|---|---|
+| `showLabel` | `boolean` | `false` | Writes the on / off word next to the switch. |
+
+| Sets | Value |
+|---|---|
+| `type` / `align` | `"boolean"` / `"center"` |
+| `value` | a boolean; `save` receives the opposite of the current one |
+| render | `<button class="dg-switch" role="switch" aria-checked>`; a value that isn't a boolean (`null`, markup) shows a dash |
+
+## column.choice(key, options)
+
+| Extra option | Type | Default | Description |
+|---|---|---|---|
+| `options` | `Array<{ value, label, disabled? }> \| Record<value, label> \| (row) => Array` | required | The choices. An entry without a `label` or a usable `value` is skipped. |
+| `placeholder` | `string` | `"—"` | Shown while the value is empty. |
+| `labels` | `Record<string, string>` | from `options` | Value → label for display, search and export. |
+
+| Sets | Value |
+|---|---|
+| `type` | `"badge"` (column filters offer the fixed options) |
+| `compare` / `searchText` / `exportValue` | by the label |
+| render | `<select class="dg-select dg-cell-select">`; only the current option is in the DOM until the control is used. A value outside the list is shown as an extra option. |
 
 ## column.parseDate(), column.parseBool()
 
@@ -283,6 +378,11 @@ its text.
   is UTC midnight. Use `source: "local"` for `YYYY-MM-DD` values.
 - **The money symbol follows the amount** in every locale (`1,234.50 $`).
 - **`column.index()` is never exported**; add a regular column if the export needs a number.
+- **`copy`, `sub`, `clamp`, `cellTitle` and `render` don't touch adopted rows**: with the DOM source
+  the existing `<tbody>` cells stay as your server wrote them (`headerTitle` works, the header is
+  redrawn).
+- **Relative times depend on the zone the value was read in**: with `source: "local"` or `"dmy"` it
+  is the browser's. Send ISO 8601 with an offset when users are elsewhere.
 
 ## Related
 

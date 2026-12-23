@@ -93,6 +93,8 @@ None of its own. It saves after `sort`, `pagesize` and `columnchange` (plus `sea
 
 - **Enhanced by** [button.resetState](/modules/buttons#button-resetstate) (a toolbar button for
   `grid.state.reset()`) and [colVis](/modules/colvis) (hidden columns are saved).
+- **With [colResize](/modules/col-resize)**: column widths are saved and restored too, without an
+  `include` entry.
 - **With [urlSync](/modules/url-sync)**: the URL wins over the stored state at init, so a shared
   link always opens what it says.
 - **With [filterPanel](/modules/filter-panel)**: `include: ["filters"]` also saves the panel's

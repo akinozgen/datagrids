@@ -69,6 +69,18 @@ action menu per row) — about 79 DOM nodes per row, sticky header. Metric: time
 Takeaways: the renderer is not the bottleneck (±15 % between techniques), node count is; and the
 same 1000-row page renders roughly 35–40 % faster than the jQuery-based grid it was compared with.
 
+## Cell features
+
+- **Copy buttons** add one `<button>` with its icon per cell, cloned from one template; the whole
+  body shares one click listener, and the text is read only when clicked.
+- **`column.choice()`** draws a `<select>` with just the current option and fills the list when the
+  control is first focused or pressed, so a long option list costs nothing per row. Switches and
+  choices share one set of listeners per grid.
+- **Relative times** share a single one-minute timer per page, which stops when none are left.
+- **`clamp`** is measured on hover, never during rendering.
+
+With [virtual rows](#virtual-rows) only the rows in the window carry any of this.
+
 ## Bundle size
 
 Measured on the first working build (min + gzip), before release tuning:

@@ -70,6 +70,7 @@ Modules attached later with `grid.use()` are set up immediately; their `ready` c
 | `row(fn)` | `void` | Row mutator `fn(tr, row, key)`: runs after a row is built and again when a kept row is re-rendered, so make it idempotent. |
 | `request(mw, enforce?)` | `void` | Adds request middleware, see [below](#request-middleware). |
 | `state({ key, save, load, part? })` | `void` | State contribution: `save()` returns a JSON-safe value, `load(value)` restores it. [stateSave](/modules/state-save) stores it under `key`. With `part: "filters" \| "search" \| "page"` it belongs to that opt-in part and is saved only when stateSave's `include` lists it. |
+| `filter({ active, clear })` | `void` | Registers filters the grid cannot see, such as controls sent as request parameters. `active()` says whether one is set (a grid with the [`empty`](/reference/options#empty-state) option then shows "no matching records"); `clear()` empties them **without loading**, for `grid.clearFilters()`, which loads once. |
 | `above(el)` | `void` | Mounts `el` between the toolbar and the table (bulk bars, banners). |
 | `layer(el)` | `void` | Mounts `el` inside the root, for panels and dialogs (popovers render in the top layer). |
 | `announce(message)` | `void` | Polite live-region announcement. |
@@ -90,7 +91,9 @@ Built-in toolbar orders, to place your item between them:
 | `end` | `-20` | auto-refresh toggle (`autoRefresh`) |
 | `end` | `-10` | soft-deletes toggle |
 | `end` | `0` | record count (`count: true`) |
+| `filters` | `-30` | counted tabs (`tabs`) |
 | `filters` | `-20` | filter preset chips (`filterPresets`) |
+| `filters` | `90` | applied filter chips (`filterChips`) |
 | `filters` | `100` | active column filter chips |
 
 ## Request middleware

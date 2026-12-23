@@ -69,26 +69,41 @@ grid.load();
 
 <Demo id="rcp-toolbar-slots" />
 
-The toolbar has three slots. A module puts an element into one with `ctx.toolbar()`:
+The toolbar has three slots. To move an element that is already on the page into one, use
+[`toolbarItem()`](/modules/toolbar-item):
 
 ```js
-const toolbarItem = (name, slot, order, el) => ({
-  name, // unique per grid; becomes grid[name]
+import { toolbarItem } from "@akinozgen17/datagrids";
+
+use: [
+  toolbarItem("#unit-filter", { slot: "filters" }),   // the default slot
+  toolbarItem("#new-agent", { slot: "end", order: 10 }),
+];
+```
+
+It takes a selector or an element, and `destroy()` puts the element back where it was.
+
+The demo above writes its own few-line module instead, which is all there is to it when you need
+more (events, teardown of your own). A module puts an element into a slot with `ctx.toolbar()`:
+
+```js
+const statusFilter = {
+  name: "statusFilter", // unique per grid; becomes grid[name]
   kind: "toolbar",
   setup(ctx) {
-    ctx.toolbar({ slot, order, el });
-    return { api: { el } };
+    ctx.toolbar({ slot: "start", order: 15, el: statusSelect });
+    return { api: { el: statusSelect } };
   },
-});
+};
 
-use: [toolbarItem("statusFilter", "start", 15, statusSelect)];
+use: [statusFilter];
 ```
 
 | Slot | Where | Built-in items (order) |
 |---|---|---|
 | `start` | left, grows | search box (0), column menu (10), reload (20), reset state (30), export menu (40), custom buttons (50), button groups (60) |
 | `end` | right | auto-refresh toggle (−20), show deleted (−10), record count |
-| `filters` | full-width row under the toolbar | filter presets (−20), column filter chips (100) |
+| `filters` | full-width row under the toolbar | tabs (−30), filter presets (−20), applied filter chips (90), column filter chips (100) |
 
 Items are sorted by `order` inside their slot (ties keep registration order). Give your element the
 grid's own classes — `dg-btn` (with `data-variant="primary"` or `"ghost"`) and `dg-select` — and it

@@ -10,6 +10,8 @@ Key facts:
 - Init: `new Datagrid(table, { label, columns, use: [modules] })`; put the data source in `use`
 - `Datagrid.get(table)` returns the instance or `null`; it never initializes
 - Cells render as text; HTML is a per-column opt-in (the `yajra()` preset defaults untyped columns to HTML)
+- Column options `copy`, `sub`, `clamp`; editable cells `column.toggle()` / `column.choice()`; `column.progress()`
+- Modules include `colResize()`, `tabs()`, `flashChanges()`, `filterChips()`, `toolbarItem()`; bulk action `copyRows()`; method `grid.clearFilters()`
 - Types are the source of truth: `dist/index.d.ts`; the full API cheat sheet ships as `docs/llm.md`
 
 ## Start here
@@ -47,6 +49,11 @@ Key facts:
 - [savedFilters](https://akinozgen.github.io/datagrids/modules/saved-filters.md)
 - [autoRefresh](https://akinozgen.github.io/datagrids/modules/auto-refresh.md)
 - [multiSort](https://akinozgen.github.io/datagrids/modules/multi-sort.md)
+- [colResize](https://akinozgen.github.io/datagrids/modules/col-resize.md)
+- [tabs](https://akinozgen.github.io/datagrids/modules/tabs.md)
+- [flashChanges](https://akinozgen.github.io/datagrids/modules/flash-changes.md)
+- [filterChips](https://akinozgen.github.io/datagrids/modules/filter-chips.md)
+- [toolbarItem](https://akinozgen.github.io/datagrids/modules/toolbar-item.md)
 - [columnFilters](https://akinozgen.github.io/datagrids/modules/column-filters.md)
 - [filterPanel](https://akinozgen.github.io/datagrids/modules/filter-panel.md)
 - [urlSync](https://akinozgen.github.io/datagrids/modules/url-sync.md)
