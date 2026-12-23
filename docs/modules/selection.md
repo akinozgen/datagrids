@@ -13,8 +13,9 @@ once a page is fully selected, and shows a bulk-action bar above the table when 
 <Demo id="mod-selection-bulk" />
 
 ::: warning Changed in 0.3.0
-A `selection()` without a permitted bulk action draws **no bar**: no counter, no "Select all N
-matching" offer and no "Clear selection" button. The checkboxes and the whole API, including
+A `selection()` without the `bulk` option draws **no bar**: no counter, no "Select all N matching"
+offer and no "Clear selection" button. Keep the status bar with `bulk: {}`. A list of actions that
+are all `can: false` draws no bar either. The checkboxes and the whole API, including
 `selectAllMatching()`, work as before.
 :::
 
@@ -84,7 +85,9 @@ selection({ bulk: { actions: [copyRows()] } });
   with `info` if you have one, a banner otherwise). When none of the selected rows is known to
   the grid, the clipboard is left alone and an error is reported.
 - **Formula guard**: a text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is
-  prefixed with `'`, in both formats. Line breaks and tabs inside a cell become spaces.
+  prefixed with `'`, in both formats. A phone number (`+` followed only by digits, spaces and
+  brackets) is left as it is. Line breaks and tabs inside a cell become spaces; in the
+  tab-separated text a cell starting with `"` is quoted.
 - **Plain HTTP**: without a secure context the grid falls back to the browser's older copy
   command. When a server grid has to fetch all matching rows first and the request is slow, the
   browser may refuse the copy; an error is shown.
@@ -143,7 +146,7 @@ $ids = $request->boolean('all')
 | `acrossPages` | `boolean` | `true` | Keep selections when the page changes; `false` drops off-page keys. |
 | `selectAllMatching` | `boolean` | `true` | Offer "Select all N matching" (multi mode with `acrossPages`). |
 | `label` | `(row) => string` | the first text column's value | Row name in the checkbox's accessible name ("Select: Jill Valentine"). |
-| `bulk` | `false \| { actions?: BulkAction[] }` | no actions, so no bar | The persistent bar above the table, drawn when at least one action is permitted; `false` removes it. |
+| `bulk` | `false \| { actions?: BulkAction[] }` | not set, so no bar | The persistent bar above the table. With actions it is drawn when at least one is permitted; `{}` or an empty list draws the status bar alone; `false` removes it. |
 | `messages` | `Partial<SelectionMessages>` | locale (`en` / `tr`) | Bar texts, checkbox names and announcements. |
 | `can` | `boolean` | `true` | Permission flag: `false` → no checkboxes, no bar. |
 
@@ -185,7 +188,7 @@ Available as `grid.selection` (typed: `grid.module(selection)`).
 
 - **Row mutator**: a checkbox in each `column.select()` cell; `data-selected` on selected rows.
 - **Header**: the page checkbox (multi mode).
-- **Above the table**: the bulk bar, when there is an action.
+- **Above the table**: the bulk bar, when `bulk` asks for it.
 - **Lifecycle**: checks before each load and after each render whether an "all" selection still
   stands for the same query; on client grids it drops keys of rows that no longer exist.
 
@@ -224,7 +227,8 @@ Available as `grid.selection` (typed: `grid.module(selection)`).
 
 - **Selections vanish when the page changes.** The rows have no key (a console warning says so);
   set `rowKey`. Or `acrossPages: false` is set.
-- **There is no bulk bar.** No bulk action is configured, or none is permitted.
+- **There is no bulk bar.** `bulk` is not set (use `bulk: {}` for the status bar alone), or none of
+  its actions is permitted.
 - **"Select all N matching" never shows up.** It is part of the bulk bar, and appears only when
   the whole page is selected and more rows match than are on the page, in multi mode.
 - **The "all" selection was cleared after typing a search.** By design: it stood for a different

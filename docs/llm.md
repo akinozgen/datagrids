@@ -150,9 +150,12 @@ column.text("ip", { copy: true, sub: "vendor" })
 column.money("amount", { copy: true })            // pass copy TO the factory: copies "12,450.00"
 ```
 
-- `toggle` / `choice` need `save` or `request` (else read-only). Optimistic: the row object is written only after
-  success; failure restores the control and shows the message. Clicks during a save are ignored.
-- `request` goes through `grid.action()` (`method` POST|PUT|PATCH|DELETE, default body `{ [data]: value }`, `{field}` in url).
+- `toggle` / `choice` need `save` or `request` and a stable row key (else read-only). Optimistic: the row object is
+  written only after success, in the type it had (`1`/`0`, `"1"`/`"0"`…); failure restores the control and shows the
+  message. Clicks during a save are ignored. With a `value` accessor the row is not written: update it in `save`
+  (a server source reloads by itself).
+- `request` goes through `grid.action()` (`method` POST|PUT|PATCH|DELETE, default body `{ [data]: value }`, `{field}` in url;
+  an empty field sends nothing and fires `editerror`).
   `confirm`: `"{name}?"` or `(row, value) => string | null`. `editable(row)` false = read-only; `disabled(row)` = reason.
 - Only the control changes on success. Other cells depend on it → `reload: true` (server); array/DOM sources →
   `grid.refreshRow(key)` in the `edit` event.
@@ -198,13 +201,13 @@ matched by sequence, never by `draw`), `credentials:"same-origin"`, strips `quer
 | `columnFilters()` | — | — | `columns` (keys), `options` ({key:[{value,label}]}), `messages` |
 | `filterPanel({ fields })` | `grid.filterPanel`: `values()`, `raw()`, `set(patch,{reload})`, `reset()`, `apply()`, `fields()`, `clear(keys?,{reload})` | — | `fields: { param: "#sel" \| el \| { el, value, unchecked, format(v,el), subscribe(el,notify), label, empty } }`, `auto` (true), `debounce` (250) |
 | `filterChips()` | `grid.filterChips`: `chips()`, `refresh()`, `clear()` | `filterPanel` | `exclude`, `groups: { name: { label, keys, text?(values) } }`, `clearAll` (true), `onChange(chips)`, `slot` ("filters"), `order` (90), `messages` — chips for the applied panel values; "Clear all" empties only fields that have a chip |
-| `tabs({ tabs })` | `grid.tabs`: `active()`, `apply(id,{reload})`, `counts()`, `refreshCounts()` | — | `tabs: [{ id, label, values, default?, tone?, can? }]`, `counts` (response path \| `(raw, grid) => ({id: n})`, may return a promise), `target` ("panel"\|"grid"), `label`, `slot` ("filters"), `order` (-30), `messages` — segmented filter strip with count badges |
+| `tabs({ tabs })` | `grid.tabs`: `active()`, `apply(id,{reload})`, `counts()`, `refreshCounts()` | — | `tabs: [{ id, label, values, default?, tone?, can? }]`, `counts` (response path \| `(raw, grid) => ({id: n})`, may return a promise), `target` ("panel"\|"grid"), `label`, `slot` ("filters"), `order` (-30), `messages` — segmented filter strip with count badges; `counts` functions run on every load (client sort / paging too); put it in `use: [...]` (chained: `urlSync` first) |
 | `flashChanges()` | `grid.flashChanges`: `flash(rowKey, columns?)` | — | `columns`, `newRows` (false), `duration` (1600), `announce` (false), `messages` — marks cells whose value changed on a reload of the same view |
-| `colResize()` | `grid.colResize`: `widths()`, `set(key, px\|null)`, `reset()`, `refresh()` | — | `columns`, `min` (56), `max` (2000), `messages` — drag / arrow keys (16 px, Shift 1) / double click = automatic; saved by stateSave; fires `columnresize`; special and sticky columns never |
+| `colResize()` | `grid.colResize`: `widths()`, `set(key, px\|null)`, `reset()`, `refresh()` | — | `columns`, `min` (56), `max` (2000), `messages` — drag / arrow keys (16 px, Shift 1) / double click = automatic; saved by stateSave; fires `columnresize`; special and sticky columns never; one tab stop per header (keyboardGrid folds it into one) |
 | `toolbarItem(selectorOrEl)` | `grid[name].el` | — | `slot` ("filters"), `order`, `name` (default `toolbarItem<N>`), `can` — moves a page element into the toolbar; destroy puts it back |
 | `urlSync()` | `grid.urlSync`: `link()` | — | `keys`, `namespace` (string \| true), `mode` ("replace" \| "push") — `?q= &sort=-date &page= &f.<key>=` |
 | `softDeletes()` | `grid.softDeletes`: `active()`, `toggle(on?)` | — | `param` ("_deleted"), `value` (1), `field` (`deleted`/`deleted_at`), `label`, `initial`, `slot` ("end"), `order` (-10) |
-| `selection()` | `grid.selection`: `get()`, `keys()`, `payload()`, `count()`, `isAll()`, `isSelected(k)`, `select(k)`, `deselect(k)`, `toggle(k)`, `clear()`, `selectPage()`, `deselectPage()`, `selectAllMatching()` | `column.select()` | `mode` ("multi"\|"single"), `acrossPages` (true), `selectAllMatching` (true), `label(row)`, `bulk: false \| { actions: [{ id, label, icon, tone, can, onClick(payload, grid, selection, button) }] }`, `messages`; no permitted action → no bulk bar. Built-in action: `copyRows({ header, id, label, can, messages })` (selected rows as TSV + HTML table); `copyRowsToClipboard(grid, rows)` for your own rows |
+| `selection()` | `grid.selection`: `get()`, `keys()`, `payload()`, `count()`, `isAll()`, `isSelected(k)`, `select(k)`, `deselect(k)`, `toggle(k)`, `clear()`, `selectPage()`, `deselectPage()`, `selectAllMatching()` | `column.select()` | `mode` ("multi"\|"single"), `acrossPages` (true), `selectAllMatching` (true), `label(row)`, `bulk: false \| { actions: [{ id, label, icon, tone, can, onClick(payload, grid, selection, button) }] }`, `messages`; no `bulk` (or every action `can: false`) → no bulk bar; `bulk: {}` → status bar alone. Built-in action: `copyRows({ header, id, label, can, messages })` (selected rows as TSV + HTML table); `copyRowsToClipboard(grid, rows)` for your own rows |
 | `actions({ items })` | `grid.actions`: `run(id,key)`, `open(key)`, `items(key)` | `column.actions()` | `items`, `inline` (2), `buttonGroup` (true: joined group, aligned rows), `sticky` ("end"\|false), `field` (server permission map), `reasons`, `rowLabel(row)`, `messages`; enabled `href` items are real `<a>` (plain click → confirm/beforeAction, modified/middle click native) |
 | `excel()` | `grid.excel`: `download()`, `blob()` | — | `filename`, `sheetName`, + export options |
 | `csv()` | `grid.csv`: `download()`, `text()` | — | `filename`, `delimiter` (";" for tr, else ","), `bom` (true), + export options |
@@ -247,7 +250,7 @@ const countBadge = () => Object.freeze({
 ModuleDef: `name`, `kind` ("source"|"feature"|"toolbar"|"export"), `slot?`, `requires?`, `enforce?` ("pre"|"post"),
 `can?`, `source?`, `setup(ctx)` → `{ api?, destroy? }`. ctx: `grid`, `root`, `table`, `messages`, `host`, `locale`,
 `signal`, `on`, `toolbar({slot,order,el})`, `row((tr,row,key)=>…)`, `request(mw, "pre"|"post")`,
-`state({key,save,load})`, `filter({ active, clear })` (own filters for `clearFilters()` / `empty`), `above(el)`, `layer(el)`, `announce(msg)`, `requestRender()`, `ready(fn)`.
+`state({key,save,load})`, `filter({ active, clear, keys? })` (own filters for `clearFilters()` / `empty`; `keys()` = the `grid.filters()` keys the module owns), `above(el)`, `layer(el)`, `announce(msg)`, `requestRender()`, `ready(fn)`.
 Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → registration order → `post`; call `next(req)` once.
 
 ## Instance methods (complete)
@@ -258,7 +261,7 @@ Request middleware order: built-ins (X-Requested-With, CSRF) → `pre` → regis
 | `reload({ keepPage?, silent? })` | default page 1; silent = no busy card |
 | `search(v?)`, `page(n?)`, `pageSize(n?)`, `sort(spec?)` | getters/setters; setters load; `search(v)` also replaces text still being typed in the search box |
 | `filters(patch?)` | `{ key: value \| [any of] \| { op, value } \| (v,row)=>bool \| null }`; non-column keys = page params (server) |
-| `clearFilters()` | search + plain filter values + filterPanel controls, one load; function filters stay |
+| `clearFilters()` | search + plain filter values + filterPanel controls, one load; tabs return to the default / unfiltered tab; function filters stay; nothing to clear or never loaded → no load |
 | `query()` | `{ page, pageSize, sort, search, filters, columns, sortDefault, pristine }` |
 | `columns()`, `setColumns(defs)`, `setColumnVisible(key, bool)` | |
 | `columnOrder(keys?)` | display order (get/set); requests keep definition order |
@@ -447,7 +450,8 @@ PDF, 1.9 server protocol (`sEcho`, `iDisplayStart`).
 - Inside tabs/modals use `load: "visible"`; there is no `columns.adjust()` (ResizeObserver handles it).
 - Copy works on plain HTTP pages too; a server-side "all matching" copy there can be refused by the browser if
   the request is slow (a visible error, `copyerror`).
-- A `selection()` without permitted bulk actions draws no bulk bar (since 0.3.0); checkboxes and the API work.
+- A `selection()` without the `bulk` option draws no bulk bar (since 0.3.0); `bulk: {}` keeps the status bar.
+  Checkboxes and the API work either way.
 - `colResize()` with virtual rows: the grid keeps the locked layout, user widths go on top, no column absorbs the rest.
 - TypeScript: a hand-built **complete** `Messages` or `CellContext` object needs the new keys (`copy`, `copyValue`,
   `copied`, `copyFailed`, `clearFilters`; `grid`); partial `messages` overrides don't.

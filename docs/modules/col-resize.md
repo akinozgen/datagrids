@@ -58,10 +58,13 @@ While widths are locked:
   the flexible one shrinks to the width it had, then the table grows and scrolls sideways.
 - Text that no longer fits its cell is cut off with an ellipsis. Selection, actions, drag-handle
   and row-link columns are left alone.
+- A cell holding an open menu (an element with `aria-expanded="true"`) is not clipped while it is
+  open.
 
 ## Keyboard
 
-Focus a handle with `Tab`.
+Focus a handle with `Tab`. Each handle adds one tab stop to its header;
+[keyboardGrid](/modules/keyboard-grid) folds them back into its single stop.
 
 | Key | Does |
 |---|---|

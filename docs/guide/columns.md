@@ -21,7 +21,7 @@ import { column } from "@akinozgen17/datagrids";
 | Factory | Renders | Sorts | Exports as | Notes |
 |---|---|---|---|---|
 | `column.text(key)` | text, always | locale collation | string | forces text even when the source defaults to HTML — don't use it for yajra strings (see [below](#text-and-html)) |
-| `column.number(key, { decimals, locale, source })` | `.dg-num`, end-aligned, negative in red | numerically | number (`#,##0`) | `source: "number"` (default) reads data strings as machine numbers (`"0.125"`, `"1.500"` from a DECIMAL column = 1.5); `source: "tr"` for formatted text (`"1.234,5"`, `"1.500"` = 1500) |
+| `column.number(key, { decimals, locale, source })` | `.dg-num`, end-aligned, negative in red | numerically | number (`#,##0.##`; fixed places with `decimals`) | `source: "number"` (default) reads data strings as machine numbers (`"0.125"`, `"1.500"` from a DECIMAL column = 1.5); `source: "tr"` for formatted text (`"1.234,5"`, `"1.500"` = 1500) |
 | `column.money(key, { currency, decimals, locale, source })` | `.dg-money` + currency suffix | numerically | number with currency format | `source: "number" \| "tr" \| "html"` reads numbers, formatted strings or server HTML |
 | `column.date(key, { time, timeZone, locale, source })` | `.dg-date` (+ time) | chronologically | real date | `source: "iso" \| "local" \| "dmy"` |
 | `column.badge(key, { labels, tones })` | `.dg-chip` with a tone dot | by label | label text | tones: `ok`, `warn`, `bad`, `info`, `neutral`, `muted`, `accent` |
@@ -188,8 +188,9 @@ Both use the grid's own tooltip and set the accessible description; no `title` a
 column.date("seen", { title: "Last seen", relative: true }); // "5 minutes ago", "yesterday"
 ```
 
-The text follows elapsed time (not calendar days), works for future dates, and is refreshed once a
-minute while the page is visible. The full date and time are in the tooltip and the accessible
+Within 24 hours, or on the same calendar day, the text counts minutes and hours; beyond that it
+counts local calendar days ("yesterday"), then months and years ("1 month ago"). It works for future
+dates and is refreshed once a minute while the page is visible. The full date and time are in the tooltip and the accessible
 description; touch screens have no hover, so add them with `sub` if people need them there. Sorting,
 search, export and copy use the absolute date. A `source: "local"` or `"dmy"` value is read in the
 browser's time zone: if your server writes times of another zone, send ISO strings with an offset.
@@ -235,8 +236,9 @@ column.choice("status", {
 The control changes at once. The row object is written only after the save succeeded; if it fails,
 the control goes back and the message is shown. With `request`, the server's message (a `422`, for
 example) is shown by `grid.action()`. With `save`, the message of the thrown `Error` is shown. While
-a cell is saving, further clicks on it are ignored and the row is `aria-busy`, so
-[autoRefresh](/modules/auto-refresh) waits.
+a cell is saving, further clicks on it are ignored and the row carries `data-dg-saving`, so
+[autoRefresh](/modules/auto-refresh) waits. If the grid redraws the row under a focused control, the
+focus moves to the new one.
 
 ### Permission, state and confirmation
 
@@ -259,6 +261,20 @@ in the same form: a boolean for `toggle`, the option's own `value` for `choice` 
 number). A `toggle` needs something it can read as a boolean (`1/0`, `true/false`, `"yes"/"no"`…);
 `null` or markup shows a dash. When your endpoint renders such a column as HTML (yajra), point
 `data` at the raw field: `column.toggle("active", { data: "active_raw", … })`.
+
+The row keeps the type it had: a `toggle` over `1/0`, `"1"/"0"` or `"true"/"false"` writes the same
+form back (otherwise a boolean), and a `choice` over a number stays a number. Sources that hold
+escaped HTML strings (yajra) get the written string escaped too. `save`, `request` and the events
+still receive the plain value.
+
+With a `value` accessor the grid never writes the row, because it does not know which field is behind
+it. Update the row in `save`; if the value read back still differs, a server source reloads silently
+and an array or DOM source logs a development notice.
+
+Rows need a stable key (`rowKey`, `id` or `DT_RowId`): without one the value is shown read-only.
+
+With `request`, a `{field}` that resolves to nothing sends no request: the edit fails like any other.
+A dotted `data` path gives a nested default body (`"flags.on"` → `{ flags: { on: false } }`).
 
 After a successful save only the control changes. If other cells depend on the value, pass
 `reload: true`. Array and DOM sources keep the rows they have drawn, so there call

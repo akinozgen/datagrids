@@ -189,9 +189,9 @@ export const explanations: Record<string, Explanation> = {
     title: "Module name collides with a grid member",
     kind: "error",
     when: lines(
-      "A module's `name` is a core grid member (`reload`, `columns`, `search`, `status`, …) or another property",
-      "the grid instance already has. A module's API is installed on the grid under its name, so the name must",
-      "be free. Data source modules are exempt.",
+      "A module's `name` is a core grid member (`reload`, `columns`, `search`, `status`, …). A module's API is",
+      "installed on the grid under its name, so the name must be free. Data source modules are exempt. Other",
+      "names the grid already uses only log a warning: reach such a module with `grid.module(…)`.",
     ),
     fix: lines(
       "Rename the module, for example `name: \"reloadButton\"` instead of `\"reload\"`. The built-in modules",

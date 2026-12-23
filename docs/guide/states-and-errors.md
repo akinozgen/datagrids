@@ -57,7 +57,9 @@ Without the option the empty state has its plain behaviour: the search and `grid
 "no match", and only **Clear search** is offered.
 
 `grid.clearFilters()` is available on every grid: it clears the search, the plain filter values and
-the filter panel controls, then loads once. Function filters are left alone.
+the filter panel controls, then loads once. [tabs](/modules/tabs) return to their default or
+unfiltered tab, which does not count as a filter. With nothing to clear, or on a grid that was never
+loaded, no request is made. Function filters are left alone.
 
 The same empty or error row stays in place across reloads that change nothing it shows, so focus on
 its button survives a silent refresh.

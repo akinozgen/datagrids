@@ -83,14 +83,14 @@ With [virtual rows](#virtual-rows) only the rows in the window carry any of this
 
 ## Bundle size
 
-Measured on the first working build (min + gzip), before release tuning:
+Measured on 0.3.0 (min + gzip):
 
 | Part | Size |
 |---|---|
-| core (grid, columns, sources, protocols) | 18.6 KB |
-| core + a typical list setup (server source, state, column menu, buttons, export) + row actions | 33.6 KB |
-| everything (IIFE build) | 41.1 KB |
-| CSS (tokens + core + all module styles) | 9.8 KB |
+| core (grid, every column type, sources, protocols) | 33.0 KB |
+| core + a typical list setup (server source, state, column menu, buttons, export) + row actions | 48.0 KB |
+| everything (IIFE build) | 83.0 KB |
+| CSS (tokens + core + all module styles) | 13.7 KB |
 
 Modules you don't import are tree-shaken away from ESM builds. The IIFE build always contains
 everything.

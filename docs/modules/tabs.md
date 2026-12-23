@@ -56,9 +56,14 @@ new Datagrid("#agents", {
 Pressing a tab sets its values and clears every other key any tab uses. Pressing the pressed tab
 again applies it again; it does not turn off.
 
+Give `tabs` in `use: [...]`. If you chain `.use()` calls instead, attach
+[urlSync](/modules/url-sync) before `tabs`, or the default tab is applied before the URL is read.
+
 ## Counts
 
 `counts` gives one object keyed by tab id. It is read after every load, from one of three places.
+A function therefore runs on each load, on client grids also after a sort or a page change; keep
+it cheap.
 
 **The response**: a dotted path into the last response body.
 
@@ -104,6 +109,14 @@ them, the pressed tab follows; when no tab matches, none is pressed.
 - With a default tab, choosing an "All" tab (`values: {}`) leaves nothing to put in the URL, so
   reloading the page brings the default back. [stateSave](/modules/state-save) remembers the
   pressed tab and does not.
+
+## Clearing filters
+
+With `target: "grid"`, [`grid.clearFilters()`](/reference/methods) goes back to the resting tab: the
+`default` one, else the tab that sets no value, else none. The resting tab does not count as a
+filter, so the [empty state](/guide/states-and-errors) offers "Clear filters" only when something
+else is set. With the panel target the values belong to the [filterPanel](/modules/filter-panel)
+controls and are cleared with them.
 
 ## Options
 

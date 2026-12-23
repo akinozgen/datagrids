@@ -45,7 +45,7 @@ Cells are text by default; HTML is an explicit opt-in.
 | `exportType` | `"string" \| "number" \| "money" \| "date" \| "boolean"` | from `type`, else inferred | Cell type in Excel; numbers and dates stay real numbers and dates. |
 | `exportFormat` | `string` | by type | Excel number format, e.g. `"#,##0.00"`, `"dd.mm.yyyy"`. |
 | `labels` | `Record<string, string>` | — | Value → label map. Used by badge columns, column filters and export. |
-| `copy` | `boolean \| (row, ctx) => string \| null` | — | A copy button next to the value. `true` copies the cell's value as text (typed factories that receive it copy their formatted text, see [Columns](/guide/columns#copy-button)); a function's text is taken as it is, and an empty one means no button. |
+| `copy` | `boolean \| (row, ctx) => string \| null` | — | A copy button next to the value. `true` copies the cell's value as text (typed factories that receive it copy their formatted text, see [Columns](/guide/columns#copy-button)); a function's text is taken as it is, and an empty one means no button. A plain object value has no text of its own: give `copy` a function. |
 | `sub` | `string \| (row, ctx) => Node \| string \| number \| null` | — | Muted second line: a row path (also searched in client mode) or a function. Empty → one line. |
 | `clamp` | `1 \| 2 \| 3` | — | Cuts the value to this many lines; hovering shows the full text while it is cut. |
 | `headerTitle` | `string` | — | Tooltip and accessible description of the header cell. |
@@ -134,7 +134,7 @@ escaped.
 |---|---|
 | `type` / `align` | `"number"` / `"end"` |
 | `compare` | numeric; empty values first |
-| `exportType` / `exportFormat` | `"number"` / `"#,##0"` (`"#,##0.00"` with `decimals: 2`) |
+| `exportType` / `exportFormat` | `"number"` / `"#,##0.##"` without `decimals` (CSV, print and copied rows keep the fraction); `"#,##0"` with `decimals: 0`, `"#,##0.00"` with `decimals: 2` |
 | `exportValue` | the parsed number |
 | render | `<span class="dg-num">`; negative values get `data-sign="neg"` |
 
@@ -260,13 +260,17 @@ Values are read as booleans: `1` / `0`, `true` / `false`, `"on"` / `"off"`, `"ev
 ## Editable columns
 
 `column.toggle()` and `column.choice()` share these options. Without `save` or `request` the column
-is read-only (and a development notice says so). See the
-[guide](/guide/columns#editing-in-place) for behaviour.
+is read-only (and a development notice says so). So is a row without a stable key (`rowKey`, `id` or
+`DT_RowId`). See the [guide](/guide/columns#editing-in-place) for behaviour.
+
+The row is written in the type it already had (`1/0`, `"1"/"0"`, `"true"/"false"`, a number; escaped
+for HTML sources such as yajra). A column with a `value` accessor is never written: update the row in
+`save`.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `save` | `(row, value, ctx) => unknown` | — | Your own save: resolve = saved, reject / throw = failed. `ctx` is `{ grid, key, column, previous, signal }` (`key`: row key, `column`: column key; `signal` aborts when the grid is destroyed). Wins over `request`. |
-| `request` | `{ url, method?, body? }` | — | Sent with [`grid.action()`](/reference/methods#actions-and-host-adapters). `{field}` in `url` is URL-encoded; `method` `"POST"` (default), `"PUT"`, `"PATCH"` or `"DELETE"`; `body` an object or `(row, value) => object`, default `{ [data path]: value }`. |
+| `request` | `{ url, method?, body? }` | — | Sent with [`grid.action()`](/reference/methods#actions-and-host-adapters). `{field}` in `url` is URL-encoded (empty: no request, the edit fails); `method` `"POST"` (default), `"PUT"`, `"PATCH"` or `"DELETE"`; `body` an object or `(row, value) => object`, default `{ [data path]: value }`, nested for a dotted path. |
 | `editable` | `boolean \| (row) => boolean` | `true` | Permission: `false` shows the value read-only. |
 | `disabled` | `(row) => boolean \| string` | — | Row state: visible but inactive; a string is the reason shown. |
 | `confirm` | `string \| (row, value) => string \| { message, …ConfirmOptions } \| null` | — | Asked before saving; a string may hold `{field}` placeholders. |

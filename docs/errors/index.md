@@ -200,9 +200,10 @@ automatic one.
 [datagrids DG010] Module name `{name}` collides with a core grid member.
 ```
 
-**When:** a module's `name` is a core grid member (`reload`, `columns`, `search`, `status`, …) or
-another property the grid instance already has. A module's API is installed on the grid under its
-name, so the name must be free. Data source modules are exempt.
+**When:** a module's `name` is a core grid member (`reload`, `columns`, `search`, `status`, …). A
+module's API is installed on the grid under its name, so the name must be free. Data source modules
+are exempt. Other names the grid already uses do not throw: the module is attached without
+`grid.<name>`, a console warning says so, and `grid.module(…)` reaches it.
 
 **Fix:** rename the module, for example `name: "reloadButton"` instead of `"reload"`. The built-in
 modules already use free names (`state`, `colVis`, `selection`, …). See

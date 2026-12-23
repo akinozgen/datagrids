@@ -70,7 +70,7 @@ Modules attached later with `grid.use()` are set up immediately; their `ready` c
 | `row(fn)` | `void` | Row mutator `fn(tr, row, key)`: runs after a row is built and again when a kept row is re-rendered, so make it idempotent. |
 | `request(mw, enforce?)` | `void` | Adds request middleware, see [below](#request-middleware). |
 | `state({ key, save, load, part? })` | `void` | State contribution: `save()` returns a JSON-safe value, `load(value)` restores it. [stateSave](/modules/state-save) stores it under `key`. With `part: "filters" \| "search" \| "page"` it belongs to that opt-in part and is saved only when stateSave's `include` lists it. |
-| `filter({ active, clear })` | `void` | Registers filters the grid cannot see, such as controls sent as request parameters. `active()` says whether one is set (a grid with the [`empty`](/reference/options#empty-state) option then shows "no matching records"); `clear()` empties them **without loading**, for `grid.clearFilters()`, which loads once. |
+| `filter({ active, clear, keys? })` | `void` | Registers filters the grid cannot see, such as controls sent as request parameters. `active()` says whether one is set (a grid with the [`empty`](/reference/options#empty-state) option then shows "no matching records"); `clear()` empties them **without loading**, for `grid.clearFilters()`, which loads once. `keys()` names the `grid.filters()` keys the module owns: a value under them is not counted as a filter by itself, `active()` speaks for it (so a module's resting choice offers nothing to clear). |
 | `above(el)` | `void` | Mounts `el` between the toolbar and the table (bulk bars, banners). |
 | `layer(el)` | `void` | Mounts `el` inside the root, for panels and dialogs (popovers render in the top layer). |
 | `announce(message)` | `void` | Polite live-region announcement. |
@@ -144,7 +144,10 @@ Wiring mistakes throw instead of half-working:
 | [DG007](/errors/DG007) | A name in `requires` is not attached (checked after the constructor's `use`, or in a microtask after `grid.use()`). |
 | [DG008](/errors/DG008) | A second module claims the `source` slot after a source was given explicitly (in `use` or with `data`), also through `grid.use()`. Without one, a chained `.use(serverSide(…))` replaces the default source (the table's rows or an empty array) instead of throwing. |
 | [DG009](/errors/DG009) | The same module name is attached twice. |
-| [DG010](/errors/DG010) | `name` is a core grid member (`reload`, `columns`, `status`, …) or another existing grid property. |
+| [DG010](/errors/DG010) | `name` is a core grid member (`reload`, `columns`, `status`, …). |
+
+Any other name the grid already uses (such as `clearFilters`) does not throw: the module is
+attached, `grid.<name>` keeps its meaning and a console warning points to `grid.module(…)`.
 
 ## A data source module
 

@@ -65,6 +65,9 @@ Set `exportType` (`"string" | "number" | "money" | "date" | "boolean"`) and `exp
 spreadsheet number format such as `#,##0.00 "$"` or `dd.mm.yyyy`) on a column to override, or
 `exportable: false` to leave it out. See [Columns](/guide/columns).
 
+`column.number()` without `decimals` keeps the fraction (`#,##0.##`): CSV, print and copied rows do
+not round it, and Excel shows whole numbers without a decimal mark.
+
 ### Excel
 
 A dependency-free XLSX writer: one sheet, real numbers with their number format (money keeps its
