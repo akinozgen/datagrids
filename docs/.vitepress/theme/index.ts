@@ -5,7 +5,7 @@ import Demo from "./Demo.vue";
 // The docs site is deliberately NOT isolated from VitePress' own table styles: it is a hostile host test.
 import "../../../src/styles/tokens.css";
 import "../../../src/styles/datagrids.css";
-import.meta.glob("../../../src/styles/*.css", { eager: true });
+import "./grid-modules";
 import "./custom.css";
 
 export default {

@@ -18,6 +18,21 @@ const browser = await chromium.launch(process.env.BROWSER ? { executablePath: pr
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
 let bad = 0;
 let demos = 0;
+// the core reset weighs as much as a module's own class, so every module sheet has to come after it
+{
+  const p = await ctx.newPage();
+  await p.goto(base);
+  const early = await p.evaluate(() => {
+    const rules = [...document.styleSheets].flatMap((s) => [...s.cssRules]).map((r) => r.selectorText ?? "");
+    const reset = rules.findIndex((t) => t.startsWith('[class^="dg-"]'));
+    return reset < 0 ? ["(core reset not found)"] : rules.slice(0, reset).filter((t) => t.startsWith(".dg-"));
+  });
+  if (early.length) {
+    bad++;
+    console.log(`== stylesheet order: ${early.length} rule(s) before the core reset, first: ${early[0]}`);
+  }
+  await p.close();
+}
 for (const path of pages) {
   const p = await ctx.newPage();
   const msgs = [];
