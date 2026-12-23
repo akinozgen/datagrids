@@ -39,7 +39,7 @@ Each setter returns the current value, so calling it without an argument reads i
 
 | Member | Returns | Description |
 |---|---|---|
-| `search(text?)` | `string` | Sets the search text, goes to page 1, loads and announces the result count. Fires `search`. Also updates the toolbar box. |
+| `search(text?)` | `string` | Sets the search text, goes to page 1, loads and announces the result count. Fires `search`. Also updates the toolbar box, replacing text still being typed there. |
 | `page(n?)` | `number` | Goes to page `n` (1-based), clamped to the page count (open-ended when the total is unknown). Fires `beforePage` (cancelable) and `page`; scrolls the table to the top. Before the first load it only stores the value. |
 | `pageSize(n?)` | `number` | Sets rows per page and goes to page 1. Values above `maxPageSize` or below 0 are clamped ([DG013](/errors/DG013)); `-1` is "All" where the protocol allows it. `0` means paging is off. Fires `pagesize`. |
 | `sort(spec?)` | `SortSpec[]` | Sets the sort: `[["date", "desc"]]` or `[{ key: "date", dir: "desc" }]`; `[]` clears it. Goes to page 1, announces the new order. Fires `beforeSort` (cancelable) and `sort`. |
