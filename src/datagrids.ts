@@ -1,6 +1,6 @@
 import type {
   ActionOptions, AnyModule, CellContext, ConfirmOptions, ColumnDef, CoreEvents, DataSource, DatagridApi, DatagridError, DatagridOptions,
-  GridStatus, HostAdapters, LoadResult, ModuleContext, ModuleInput, Query, RequestMiddleware, ResolvedColumn,
+  FilterContribution, GridStatus, HostAdapters, LoadResult, ModuleContext, ModuleInput, Query, RequestMiddleware, ResolvedColumn,
   Row, RowContext, SortInput, SortSpec, StateContribution, ToolbarItem,
 } from "./core/types";
 import { en, mergeMessages, resolveLocale, tr as trMessages, type Messages } from "./core/i18n";
@@ -22,14 +22,14 @@ const OPTION_KEYS = [
   "columns", "use", "name", "label", "labelledBy", "pageSize", "pageSizes", "maxPageSize", "paging", "sort",
   "search", "load", "rowKey", "virtual", "maxHeight", "errorMode", "messages", "locale", "host", "surface",
   "title", "description", "size", "density", "theme", "head", "striped", "wrap", "count", "rowTone",
-  "rowClass", "rowAttrs", "rowClick", "data",
+  "rowClass", "rowAttrs", "rowClick", "data", "empty", "pager",
 ] as const;
 
 const CORE_MEMBERS = new Set([
   "root", "table", "name", "messages", "on", "emit", "delegate", "use", "module", "load", "reload", "setData",
   "addRows", "removeRow", "refreshRow", "setColumns", "destroy", "search", "page", "pageSize", "sort", "columns",
   "setColumnVisible", "columnOrder", "lastRequestParams", "filters", "query", "rows", "keyOf", "rowByKey", "lastResponse", "viewRows", "status",
-  "exportRows", "locale", "mode", "maxPageSize", "batch", "stateContributions",
+  "exportRows", "locale", "mode", "maxPageSize", "batch", "stateContributions", "clearFilters",
   "action", "remount", "notify", "confirm", "showBanner",
 ]);
 
@@ -118,6 +118,9 @@ export class Datagrid implements DatagridApi {
   private rowFns: Array<(tr: HTMLTableRowElement, row: Row, key: string) => void> = [];
   private mws: { fn: RequestMiddleware; enforce?: "pre" | "post" }[] = [];
   private stateParts: StateContribution[] = [];
+  private filterParts: FilterContribution[] = [];
+  /** what the empty / error row on screen was built from: the same again keeps the row (and focus on it) */
+  private stateSig = "";
   private source!: DataSource;
   private sourceName: string | null = null;
   /** the default source picked when none was given; a later `.use(source)` replaces it */
@@ -218,7 +221,8 @@ export class Datagrid implements DatagridApi {
     if (options.surface === "card") a.setAttribute("data-dg-surface", "card");
     if (options.size) a.setAttribute("data-size", options.size);
     if (options.density) a.setAttribute("data-density", options.density);
-    if (options.theme) a.setAttribute("data-dg-theme", options.theme);
+    const theme = options.theme ?? config.theme;
+    if (theme) a.setAttribute("data-dg-theme", theme);
     if (options.head === "sentence") a.setAttribute("data-dg-head", "sentence");
     if (options.striped) a.setAttribute("data-dg-striped", "");
     if (options.wrap === false) a.setAttribute("data-dg-nowrap", "");
@@ -562,6 +566,7 @@ export class Datagrid implements DatagridApi {
       row: (fn) => this.rowFns.push(fn),
       request: (fn, enforce) => this.mws.push({ fn, enforce: enforce ?? def.enforce }),
       state: (c) => this.stateParts.push(c),
+      filter: (c) => this.filterParts.push(c),
       above: (el) => this.aboveEl.append(el),
       layer: (el) => this.root.append(el),
       announce: (msg) => this.announce(msg),
@@ -951,6 +956,27 @@ export class Datagrid implements DatagridApi {
     return { ...this.st.filters };
   }
 
+  clearFilters(): void {
+    const patch: Record<string, unknown> = {};
+    // predicates stay: they belong to the page or a module (softDeletes), not to the user's filters
+    for (const k in this.st.filters) if (typeof this.st.filters[k] !== "function") patch[k] = null;
+    this.batch(() => {
+      this.search("");
+      this.filters(patch);
+      // module filters go last: what they write (a control's own "empty" value) stays
+      for (const c of this.filterParts) {
+        try {
+          c.clear();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    });
+    this.st.page = 1;
+    if (this.st.loaded) this.announceAfterLoad = "found";
+    void this.load();
+  }
+
   search(v?: string): string {
     if (v !== undefined) {
       const typing = this.typing;
@@ -1212,10 +1238,11 @@ export class Datagrid implements DatagridApi {
       else if (s === "loading" || (!this.st.loaded && s !== "error")) kind = "loading";
       else if (s === "error") kind = "error";
       else kind = "empty";
-      this.tbody.replaceChildren(this.stateRow(kind));
+      this.showState(kind);
       this.root.setAttribute("data-state", this.dataState());
       return;
     }
+    this.stateSig = "";
     const want = this.wantsVirtual();
     if (want !== this.virtualOn) this.setVirtual(want);
     if (want) {
@@ -1522,20 +1549,79 @@ export class Datagrid implements DatagridApi {
     setTip(el, cut ? (text.length > 600 ? `${text.slice(0, 600)}…` : text) : null);
   }
 
-  private stateRow(kind: string): HTMLTableRowElement {
+  /** Puts the state row in the body; the one already there stays when nothing it shows has changed. */
+  private showState(kind: string): void {
+    const flags = kind === "empty" ? this.emptyFlags() : { filtered: false, clearable: false };
+    const e = this.st.error;
+    const sig = [kind, flags.filtered, flags.clearable, !!this.st.search, e?.message, e?.detail, e?.retryable, this.visibleCount()].join("|");
+    if (sig === this.stateSig && this.tbody.childElementCount === 1 && this.tbody.firstElementChild!.classList.contains("dg-state-row")) {
+      this.updateStateColspan();
+      return;
+    }
+    this.stateSig = sig;
+    this.tbody.replaceChildren(this.stateRow(kind, flags));
+  }
+
+  /** `filtered`: the empty list is the result of a search or filter; `clearable`: there is a filter to clear */
+  private emptyFlags(): { filtered: boolean; clearable: boolean } {
+    const filters = Object.values(this.st.filters);
+    const filtered = !!this.st.search || filters.length > 0;
+    // module filters count only for a grid that asked for `empty`
+    if (!this.o.empty) return { filtered, clearable: false };
+    const active = this.filterParts.some((c) => {
+      try {
+        return c.active();
+      } catch (e) {
+        console.error(e);
+        return false;
+      }
+    });
+    const plain = filters.some((v) => typeof v !== "function");
+    // a page's or module's own predicate (softDeletes) does not turn a list without records into "no match"
+    const none = this.source.mode === "client" && !this.st.total;
+    return { filtered: !!this.st.search || plain || active || (filters.length > 0 && !none), clearable: active || plain };
+  }
+
+  private emptyButtons(filtered: boolean, clearable: boolean): HTMLElement[] {
+    const m = this.messages;
+    const o = this.o.empty;
+    const out: HTMLElement[] = [];
+    const clear = (label: string, run: () => void) => {
+      const b = h("button", { type: "button", class: "dg-btn", "data-action": o ? "clear" : null }, label);
+      b.addEventListener("click", run);
+      out.push(b);
+    };
+    if (o?.clear !== false) {
+      if (clearable) clear(m.clearFilters, () => this.clearFilters());
+      else if (this.st.search) clear(m.clearSearch, () => this.search(""));
+    }
+    for (const a of o?.actions ?? []) {
+      const when = a.when ?? "empty";
+      if (a.can === false || (when !== "always" && (when === "filtered") !== filtered)) continue;
+      const el = a.href != null
+        ? h("a", { class: "dg-btn", href: a.href, target: a.target ?? null, rel: a.target ? "noopener" : null })
+        : h("button", { type: "button", class: "dg-btn" });
+      toggleAttr(el, "data-variant", !!a.variant, a.variant);
+      toggleAttr(el, "data-action", !!a.id, a.id);
+      if (a.icon) el.append(frag(icons[a.icon]));
+      el.append(a.label);
+      if (a.onClick) el.addEventListener("click", () => void a.onClick!(this));
+      out.push(el);
+    }
+    return out;
+  }
+
+  private stateRow(kind: string, flags: { filtered: boolean; clearable: boolean }): HTMLTableRowElement {
     const m = this.messages;
     const box = h("div", { class: "dg-state", "data-kind": kind });
     if (kind === "loading") {
       box.setAttribute("role", "presentation");
       box.append(h("div", { class: "dg-loading-card" }, ...Array.from(frag(icons.spinner).childNodes), h("span", null, m.loading)));
     } else if (kind === "empty") {
-      const filtered = !!this.st.search || Object.keys(this.st.filters).length > 0;
+      const { filtered, clearable } = flags;
       box.append(frag(icons.inbox), h("div", { class: "dg-state-title" }, filtered ? m.noMatch : m.empty), h("div", { class: "dg-state-text" }, filtered ? m.noMatchText : m.emptyText));
-      if (this.st.search) {
-        const b = h("button", { type: "button", class: "dg-btn" }, m.clearSearch);
-        b.addEventListener("click", () => this.search(""));
-        box.append(h("div", { class: "dg-state-actions" }, b));
-      }
+      const buttons = this.emptyButtons(filtered, clearable);
+      if (buttons.length) box.append(h("div", { class: "dg-state-actions" }, ...buttons));
     } else if (kind === "error") {
       box.setAttribute("data-tone", "bad");
       box.setAttribute("role", "alert");
@@ -1686,6 +1772,10 @@ export class Datagrid implements DatagridApi {
       this.sizeSel.append(h("option", { value: this.st.pageSize }, String(this.st.pageSize)));
     this.sizeSel.value = String(this.st.pageSize);
     const sizeLabel = h("label", { class: "dg-label" }, m.pageSize, this.sizeSel);
+    if (this.o.pager === false) {
+      end.replaceChildren(sizeLabel);
+      return;
+    }
     // pager
     const pages = filtered == null ? null : this.pageCount();
     const p = this.st.page;

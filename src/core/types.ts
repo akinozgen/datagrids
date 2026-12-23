@@ -1,5 +1,6 @@
 // Public API — single source of truth.
 import type { Messages } from "./i18n";
+import type { IconName } from "../dom/icons";
 
 export type Row = Record<string, unknown>;
 export type Align = "start" | "end" | "center";
@@ -195,6 +196,39 @@ export interface GlobalConfig extends HostAdapters {
   maxPageSize?: number;
   warnings?: boolean;
   errorMode?: "inline" | "silent" | "throw";
+  /** default `theme` of grids; a grid's own option wins */
+  theme?: "light" | "dark" | "system";
+}
+
+/** A button of the empty state (`empty.actions`). */
+export interface EmptyAction {
+  id?: string;
+  label: string;
+  icon?: IconName;
+  variant?: "primary" | "ghost";
+  /** a real link … */
+  href?: string;
+  target?: string;
+  /** … or a handler */
+  onClick?: (grid: DatagridApi) => unknown;
+  /** "empty" (default): the list has no records · "filtered": nothing matches · "always" */
+  when?: "empty" | "filtered" | "always";
+  /** permission flag: false → the button does not exist */
+  can?: boolean;
+}
+
+export interface EmptyOptions {
+  actions?: EmptyAction[];
+  /** the built-in "Clear filters" / "Clear search" button of a filtered empty list (default true once `empty` is given) */
+  clear?: boolean;
+}
+
+/** A module's own filters (`ctx.filter()`): values the core cannot see, such as controls sent as request params. */
+export interface FilterContribution {
+  /** is such a filter active right now */
+  active(): boolean;
+  /** clears it without loading; the grid loads once afterwards */
+  clear(): void;
 }
 
 export interface DatagridOptions {
@@ -207,6 +241,10 @@ export interface DatagridOptions {
   pageSizes?: number[];
   maxPageSize?: number;
   paging?: boolean;
+  /** false: paging stays (`pageSize`, `grid.page(n)`) but no pager is drawn */
+  pager?: boolean;
+  /** actions of the empty state; also lets module filters count as "filtered" and offers to clear them (`{}` is enough) */
+  empty?: EmptyOptions;
   sort?: SortInput;
   search?: boolean | { delay?: number; minLength?: number; placeholder?: string };
   load?: "eager" | "visible" | "manual";
@@ -277,6 +315,8 @@ export interface ModuleContext {
   row(fn: (tr: HTMLTableRowElement, row: Row, key: string) => void): void;
   request(mw: RequestMiddleware, enforce?: "pre" | "post"): void;
   state(c: StateContribution): void;
+  /** registers the module's own filters: `grid.clearFilters()` and the `empty` state use them */
+  filter(c: FilterContribution): void;
   /** mount an element above the frame (bulk bar, banners) */
   above(el: HTMLElement): void;
   /** mount an element inside the root (panels/dialogs, top-layer) */
@@ -440,6 +480,8 @@ export interface DatagridApi {
   /** page parameters of the request behind the rows on screen, as sent (protocol fields and `_token` excluded) */
   lastRequestParams(): Record<string, unknown>;
   filters(patch?: Record<string, unknown>): Readonly<Record<string, unknown>>;
+  /** clears the search, every plain filter value and module filters, then loads once */
+  clearFilters(): void;
   query(): Query;
   rows(): Row[];
   keyOf(row: Row): string;

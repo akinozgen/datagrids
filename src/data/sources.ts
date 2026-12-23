@@ -27,12 +27,14 @@ export function customSource(source: Omit<DataSource, "name"> & { name?: string 
 }
 
 export interface FetchAllOptions {
-  url: string;
+  /** a function is called on every load */
+  url: string | (() => string);
   method?: "GET" | "POST";
   /** path to the rows in the JSON (default: `data` when present, else the body itself) */
   dataSrc?: string | ((json: any) => Row[]);
   csrf?: boolean;
-  body?: Record<string, unknown>;
+  /** sent as JSON; a function is called on every load (nothing returned → no body) */
+  body?: Record<string, unknown> | (() => Record<string, unknown> | null | undefined);
 }
 
 /** Client mode over rows fetched once ("ajax + client" tables); search/sort/paging stay local. */
@@ -42,20 +44,23 @@ export function fetchAll(o: FetchAllOptions): AnyModule {
     mode: "client",
     cells: "text",
     async load(_q, ctx) {
+      // read before the first await: the values of the moment the load was asked for
+      const url = typeof o.url === "function" ? o.url() : o.url;
+      const data = typeof o.body === "function" ? o.body() : o.body;
       const m = ctx.grid.messages;
       const headers: Record<string, string> = { Accept: "application/json" };
       if (ctx.host.laravel !== false) headers["X-Requested-With"] = "XMLHttpRequest";
       const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
       if ((o.csrf ?? ctx.host.csrf) && token) headers["X-CSRF-TOKEN"] = token;
       let body: string | undefined;
-      if (o.body) {
+      if (data) {
         headers["Content-Type"] = "application/json";
-        body = JSON.stringify(o.body);
+        body = JSON.stringify(data);
       }
       const f = ctx.host.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
       let res: Response;
       try {
-        res = await f(o.url, { method: o.method ?? (o.body ? "POST" : "GET"), headers, body, signal: ctx.signal, credentials: "same-origin" });
+        res = await f(url, { method: o.method ?? (data ? "POST" : "GET"), headers, body, signal: ctx.signal, credentials: "same-origin" });
       } catch (e) {
         throw fetchError(e, m);
       }

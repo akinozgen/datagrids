@@ -1,11 +1,13 @@
 // Typed column factories. Exported as an ES module namespace: `column.money(...)`.
-import type { ColumnDef, Row, Tone } from "../core/types";
-import { frag, getPath, h, htmlToText } from "../core/util";
+import type { CellContext, ColumnDef, Row, Tone } from "../core/types";
+import { frag, getPath, h, htmlToText, setTip } from "../core/util";
 import { icons } from "../dom/icons";
 import { parseNumber, readNumber } from "../core/collate";
 import { resolveLocale } from "../core/i18n";
 
-type Opts<R = Row> = Partial<Omit<ColumnDef<R>, "key">>;
+/** Every column option a factory accepts besides its own. */
+export type ColumnOpts<R = Row> = Partial<Omit<ColumnDef<R>, "key">>;
+type Opts<R = Row> = ColumnOpts<R>;
 
 const numCompare = (a: unknown, b: unknown) => {
   const x = parseNumber(a);
@@ -53,6 +55,12 @@ function perLocale<F>(make: (locale: string) => F): (locale: string) => F {
   };
 }
 
+/** The stored value behind a factory's `copy` text; strings arrive decoded on an HTML-default source. */
+function stored<R>(o: Opts<R>, key: string, row: R, ctx: CellContext<R>): unknown {
+  const v = o.value ? o.value(row) : getPath(row, o.data ?? key);
+  return typeof v === "string" ? ctx.text({ v } as R, "v") : v;
+}
+
 export function number<R = Row>(key: string, o: NumberOpts<R> = {}): ColumnDef<R> {
   const { decimals, locale, source = "number", ...rest } = o;
   const read = (v: unknown) => readNumber(v, source);
@@ -71,6 +79,12 @@ export function number<R = Row>(key: string, o: NumberOpts<R> = {}): ColumnDef<R
       return h("span", { class: "dg-num", "data-sign": n < 0 ? "neg" : null }, s);
     },
     ...rest,
+    ...(rest.copy === true && {
+      copy: (row: R, ctx: CellContext<R>) => {
+        const n = read(stored(rest, key, row, ctx));
+        return n == null ? "" : fmt(locale ?? ctx.locale ?? "tr-TR").format(n);
+      },
+    }),
     key,
   };
 }
@@ -107,6 +121,13 @@ export function money<R = Row>(key: string, o: MoneyOpts<R> = {}): ColumnDef<R> 
       return h("span", { class: "dg-money", "data-sign": n < 0 ? "neg" : null }, s, h("span", { class: "dg-money-cur" }, CUR[currency] ?? currency));
     },
     ...rest,
+    // the number alone: a currency sign is noise where it gets pasted
+    ...(rest.copy === true && {
+      copy: (row: R, ctx: CellContext<R>) => {
+        const n = read(stored(rest, key, row, ctx));
+        return n == null ? "" : fmt(locale ?? ctx.locale ?? "tr-TR").format(n);
+      },
+    }),
     key,
   };
 }
@@ -117,6 +138,8 @@ export interface DateOpts<R> extends Opts<R> {
   time?: boolean;
   timeZone?: string;
   locale?: string;
+  /** "2 hours ago" kept up to date, with the full date and time in the tooltip */
+  relative?: boolean;
 }
 
 export function parseDate(v: unknown, source: "iso" | "local" | "dmy" = "iso"): Date | null {
@@ -137,12 +160,51 @@ export function parseDate(v: unknown, source: "iso" | "local" | "dmy" = "iso"): 
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+const relFmt = perLocale((l) => new Intl.RelativeTimeFormat(l, { numeric: "auto" }));
+/** halves round away from zero, the same for past and future */
+const round = (n: number) => Math.sign(n) * Math.round(Math.abs(n));
+
+/** "2 saat önce" / "in 3 days": by elapsed time, not by calendar day. "" for an invalid date. */
+export function relativeTime(date: Date, locale: string, now: number = Date.now()): string {
+  const s = (date.getTime() - now) / 1000;
+  if (Number.isNaN(s)) return "";
+  const f = relFmt(locale);
+  if (Math.abs(s) < 45) return f.format(0, "second");
+  const min = round(s / 60);
+  if (Math.abs(min) < 60) return f.format(min, "minute");
+  const hours = round(s / 3600);
+  if (Math.abs(hours) < 24) return f.format(hours, "hour");
+  const days = round(s / 86400);
+  if (Math.abs(days) < 30) return f.format(days, "day");
+  const months = round(days / 30.44);
+  if (Math.abs(months) < 12) return f.format(months, "month");
+  return f.format(round(days / 365.25), "year");
+}
+
+/* one timer for every relative cell of the page; the state lives on the elements (copies included) */
+let relTimer: ReturnType<typeof setInterval> | undefined;
+
+function refreshRelative(): void {
+  if (document.hidden) return;
+  const els = document.querySelectorAll("time.dg-reltime[data-dg-rel]");
+  if (!els.length) {
+    clearInterval(relTimer);
+    relTimer = undefined;
+    return;
+  }
+  for (const el of Array.from(els)) {
+    const s = relativeTime(new Date(el.getAttribute("datetime")!), el.getAttribute("data-dg-rel")!);
+    if (s && el.textContent !== s) el.textContent = s;
+  }
+}
+
 export function date<R = Row>(key: string, o: DateOpts<R> = {}): ColumnDef<R> {
-  const { source = "iso", time = false, timeZone, locale, ...rest } = o;
+  const { source = "iso", time = false, timeZone, locale, relative = false, ...rest } = o;
   const dateFmt = perLocale((l) => new Intl.DateTimeFormat(l, { day: "2-digit", month: "2-digit", year: "numeric", timeZone }));
   const timeFmt = perLocale((l) => new Intl.DateTimeFormat(l, { hour: "2-digit", minute: "2-digit", timeZone }));
   // search text follows the locale the cells were last drawn with
   let seen = locale ?? "tr-TR";
+  const full = (d: Date, l: string) => `${dateFmt(l).format(d)} ${timeFmt(l).format(d)}`;
   return {
     type: "date",
     compare: (a, b) => (parseDate(a, source)?.getTime() ?? -Infinity) - (parseDate(b, source)?.getTime() ?? -Infinity),
@@ -157,9 +219,25 @@ export function date<R = Row>(key: string, o: DateOpts<R> = {}): ColumnDef<R> {
       const d = parseDate(v, source);
       if (!d) return null;
       seen = locale ?? ctx?.locale ?? seen;
+      if (relative) {
+        if (Number.isNaN(d.getTime())) return null;
+        // not `.dg-date`: that one is forced left-to-right
+        const el = h("time", { class: "dg-reltime", datetime: d.toISOString(), "data-dg-rel": seen, dir: "auto" }, relativeTime(d, seen));
+        setTip(el, full(d, seen), true);
+        relTimer ??= setInterval(refreshRelative, 60_000);
+        return el;
+      }
       return h("span", { class: "dg-date" }, dateFmt(seen).format(d), time ? h("span", { class: "dg-date-time" }, timeFmt(seen).format(d)) : null);
     },
     ...rest,
+    ...(rest.copy === true && {
+      copy: (row: R, ctx: CellContext<R>) => {
+        const d = parseDate(stored(rest, key, row, ctx), source);
+        if (!d) return "";
+        const l = locale ?? ctx.locale ?? "tr-TR";
+        return relative || time ? full(d, l) : dateFmt(l).format(d);
+      },
+    }),
     key,
   };
 }
@@ -180,6 +258,12 @@ export function badge<R = Row>(key: string, o: BadgeOpts<R> = {}): ColumnDef<R> 
     compare: (a, b) => label(a).localeCompare(label(b), "tr"),
     render: (v) => (v == null || v === "" ? null : h("span", { class: "dg-chip", "data-tone": tones[String(v)] ?? null }, label(v))),
     ...rest,
+    ...(rest.copy === true && {
+      copy: (row: R, ctx: CellContext<R>) => {
+        const v = stored(rest, key, row, ctx);
+        return v === "" ? "" : label(v);
+      },
+    }),
     key,
   };
 }
@@ -325,6 +409,82 @@ export function boolean<R = Row>(key: string, o: BooleanOpts<R> = {}): ColumnDef
       return box;
     },
     ...rest,
+    ...(rest.copy === true && {
+      copy: (row: R, ctx: CellContext<R>) => {
+        const b = parseBool(stored(rest, key, row, ctx));
+        return b == null || (!b && !showFalse) ? "" : label(b);
+      },
+    }),
+    key,
+  };
+}
+
+export interface ProgressOpts<R> extends ColumnOpts<R> {
+  /** the full amount: a number, a row field path or a function (default 100: the value is a percentage) */
+  max?: number | string | ((row: R) => number | null | undefined);
+  /** text next to the bar: "percent" (default) · "value" ("42 / 100") · "both" · false (bar + off-screen text) · function */
+  label?: "percent" | "value" | "both" | false | ((value: number, max: number, percent: number) => string);
+  /** tone by fill: lower bounds in percent (`{ 0: "bad", 50: "warn", 80: "ok" }`) or a function */
+  tones?: Record<number, Tone> | ((percent: number, row: R) => Tone | null | undefined);
+  decimals?: number;
+  locale?: string;
+  /** "number" (default): data values · "tr": formatted text ("1.234,5") */
+  source?: "number" | "tr";
+}
+
+/** A bar with its value in text; sorts and exports as the number. */
+export function progress<R = Row>(key: string, o: ProgressOpts<R> = {}): ColumnDef<R> {
+  const { max = 100, label = "percent", tones, decimals, locale, source = "number", ...rest } = o;
+  const read = (v: unknown) => readNumber(v, source);
+  const fmt = perLocale((l) => new Intl.NumberFormat(l, { minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 2 }));
+  const pct = perLocale((l) => new Intl.NumberFormat(l, { style: "percent", maximumFractionDigits: 0 }));
+  /** the full amount of a row; null when there is none to compare with */
+  const full = (row: R) => {
+    const m = read(typeof max === "function" ? max(row) : typeof max === "string" ? getPath(row, max) : max);
+    return m != null && m > 0 ? m : null;
+  };
+  /** the text of a value: with a full amount the label, without one the number alone */
+  const say = (n: number, m: number | null, l: string) => {
+    if (m == null) return fmt(l).format(n);
+    const p = (n * 100) / m;
+    if (typeof label === "function") return label(n, m, p);
+    const share = pct(l).format(p / 100);
+    if (label !== "value" && label !== "both") return share;
+    const of = `${fmt(l).format(n)} / ${fmt(l).format(m)}`;
+    return label === "value" ? of : `${of} · ${share}`;
+  };
+  return {
+    type: "number",
+    compare: (a, b) => numCompare(read(a), read(b)),
+    exportType: "number",
+    ...(decimals ? { exportFormat: `#,##0.${"0".repeat(decimals)}` } : null),
+    exportValue: (row) => read(getPath(row, rest.data ?? key)),
+    render: (v, row, ctx) => {
+      const n = read(v);
+      if (n == null) return null;
+      const l = locale ?? ctx?.locale ?? "tr-TR";
+      const m = full(row);
+      if (m == null) return h("span", { class: "dg-num" }, say(n, m, l));
+      const p = (n * 100) / m;
+      let tone: Tone | null | undefined;
+      if (typeof tones === "function") tone = tones(p, row);
+      else if (tones) {
+        for (const from of Object.keys(tones).map(Number).sort((a, b) => a - b)) if (p >= from) tone = tones[from];
+      }
+      // a data ratio, not a column width
+      const fill = h("span", { class: "dg-meter-fill" });
+      fill.style.setProperty("--dg-meter", `${Math.min(100, Math.max(0, p))}%`);
+      return h("span", { class: "dg-meter", "data-tone": tone ?? null, "data-over": p > 100 },
+        h("span", { class: "dg-meter-bar", "aria-hidden": "true" }, fill),
+        h("span", { class: label === false ? "dg-meter-text dg-offscreen" : "dg-meter-text", dir: "auto" }, say(n, m, l)));
+    },
+    ...rest,
+    ...(rest.copy === true && {
+      copy: (row: R, ctx: CellContext<R>) => {
+        const n = read(stored(rest, key, row, ctx));
+        return n == null ? "" : say(n, full(row), locale ?? ctx.locale ?? "tr-TR");
+      },
+    }),
     key,
   };
 }

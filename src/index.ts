@@ -5,7 +5,7 @@ import { warn } from "./core/warn";
 import type { DatagridOptions, ModuleInput } from "./core/types";
 
 export { Datagrid } from "./datagrids";
-export * as column from "./columns/index";
+export * as column from "./columns/all";
 export { arraySource, domSource, customSource, sourceModule, fetchAll, type FetchAllOptions } from "./data/sources";
 export { serverSide, ssp, yajra, dgp, laravelPaginator, type Protocol, type ServerSideOptions, type SspOptions, type DgpOptions, type PaginatorOptions } from "./data/server";
 export { en, tr, type Messages } from "./core/i18n";

@@ -266,6 +266,10 @@
 }
 .dg-btn[data-variant="ghost"]:hover { background: var(--dg-muted); }
 
+/* a button that is a link keeps off the host's `a` / `a:hover` rules */
+.dg-btn:any-link { color: var(--dg-fg); text-decoration: none; }
+.dg-btn:any-link:where([data-variant="primary"]) { color: var(--dg-accent-fg); }
+
 .dg-btn-caret {
   inline-size: calc(0.875 * var(--dg-u));
   block-size: calc(0.875 * var(--dg-u));
@@ -864,6 +868,20 @@ table.dg-table {
 .dg-copy:focus-visible { outline: 2px solid var(--dg-accent-ink); outline-offset: 1px; }
 .dg-copy:where([data-state="copied"]) { color: light-dark(oklch(from var(--dg-tone-ok) min(l, 0.5) c h), var(--dg-tone-ok)); }
 
+/* ---------- relative time, progress ---------- */
+.dg-reltime { white-space: nowrap; }
+.dg-meter { --dg-_t: var(--dg-accent-solid); display: inline-flex; align-items: center; gap: calc(0.5 * var(--dg-u)); min-inline-size: 0; }
+.dg-meter-bar { flex: none; inline-size: calc(4.5 * var(--dg-u)); block-size: calc(0.375 * var(--dg-u)); border-radius: var(--dg-radius-full); background: var(--dg-muted); overflow: hidden; }
+.dg-meter-fill { display: block; block-size: 100%; inline-size: var(--dg-meter, 0%); border-radius: inherit; background: var(--dg-_t); }
+.dg-meter-text { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dg-meter[data-tone="ok"]      { --dg-_t: var(--dg-tone-ok); }
+.dg-meter[data-tone="warn"]    { --dg-_t: var(--dg-tone-warn); }
+.dg-meter[data-tone="bad"]     { --dg-_t: var(--dg-tone-bad); }
+.dg-meter[data-tone="info"]    { --dg-_t: var(--dg-tone-info); }
+.dg-meter[data-tone="muted"]   { --dg-_t: var(--dg-muted-fg); }
+.dg-meter[data-tone="neutral"] { --dg-_t: var(--dg-tone-neutral); }
+.dg-meter[data-tone="accent"]  { --dg-_t: var(--dg-accent-solid); }
+
 /* ---------- TFOOT / ÖZET ---------- */
 .dg-table > tfoot > tr > :is(td, th) {
   background-color: var(--dg-head-bg);
@@ -1292,6 +1310,8 @@ table.dg-table {
   .dg-chip { border-color: CanvasText; }
   .dg-tip { border: 1px solid CanvasText; }
   .dg-progress::before { background: Highlight; }
+  .dg-meter-bar { border: 1px solid CanvasText; }
+  .dg-meter-fill { background: Highlight; forced-color-adjust: none; }
   [aria-sort="ascending"] .dg-sort-icon .dg-up,
   [aria-sort="descending"] .dg-sort-icon .dg-down { stroke: Highlight; }
 }

@@ -10,6 +10,7 @@ export interface Messages {
   noMatch: string;
   noMatchText: string;
   clearSearch: string;
+  clearFilters: string;
   error: string;
   errorText: string;
   retry: string;
@@ -70,6 +71,7 @@ export const en: Messages = {
   noMatch: "No matching records",
   noMatchText: "Try a different search term.",
   clearSearch: "Clear search",
+  clearFilters: "Clear filters",
   error: "Couldn't load the list",
   errorText: "Something went wrong while loading. You can try again.",
   retry: "Retry",
@@ -126,6 +128,7 @@ export const tr: Messages = {
   noMatch: "Eşleşen kayıt bulunamadı",
   noMatchText: "Farklı bir arama deneyin.",
   clearSearch: "Aramayı temizle",
+  clearFilters: "Filtreleri temizle",
   error: "Liste yüklenemedi",
   errorText: "Yüklenirken bir sorun oluştu. Yeniden deneyebilirsiniz.",
   retry: "Yeniden dene",
