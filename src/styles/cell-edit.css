@@ -1,0 +1,66 @@
+/* ---------- editable cells: switch (column.toggle) and inline select (column.choice) ---------- */
+.dg-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.375 * var(--dg-u));
+  min-block-size: calc(1.5 * var(--dg-u));                                     /* 24px hit target */
+  margin-block: calc((var(--dg-line-height) * 1em - 1.5 * var(--dg-u)) / 2);   /* does not grow the row */
+  padding: 0;
+  border: 0;
+  border-radius: var(--dg-radius-full);
+  background: transparent;
+  white-space: nowrap;
+  vertical-align: top;
+  cursor: pointer;
+}
+.dg-switch:focus { outline: 2px solid transparent; }
+.dg-switch:focus-visible { outline: 2px solid var(--dg-accent-ink); outline-offset: 2px; }
+
+.dg-switch-track {
+  display: flex;
+  justify-content: flex-start;   /* the thumb's side is logical: mirrored by itself in RTL */
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: calc(2 * var(--dg-u));
+  block-size: calc(1.125 * var(--dg-u));
+  padding: 1px;
+  border: 1px solid var(--dg-border-strong);
+  border-radius: var(--dg-radius-full);
+  background: var(--dg-muted);
+  transition: background-color 120ms var(--dg-ease-out), border-color 120ms var(--dg-ease-out), box-shadow 120ms var(--dg-ease-out);
+}
+.dg-switch-thumb {
+  flex: none;
+  inline-size: calc(0.875 * var(--dg-u));
+  block-size: calc(0.875 * var(--dg-u));
+  border-radius: var(--dg-radius-full);
+  background: var(--dg-muted-fg);
+  transition: inline-size 100ms var(--dg-ease-out);
+}
+.dg-switch:where([aria-checked="true"]) .dg-switch-track { justify-content: flex-end; border-color: var(--dg-accent-solid); background: var(--dg-accent-solid); }
+.dg-switch:where([aria-checked="true"]) .dg-switch-thumb { background: var(--dg-accent-fg); }
+.dg-switch:where(:hover:not([aria-disabled="true"])) .dg-switch-track { border-color: var(--dg-fg); box-shadow: 0 0 0 3px color-mix(in oklab, var(--dg-fg) 7%, transparent); }
+/* feedback on press, before the value changes */
+.dg-switch:where(:active:not([aria-disabled="true"])) .dg-switch-thumb { inline-size: calc(1 * var(--dg-u)); }
+.dg-switch:where([aria-disabled="true"]) { opacity: 0.5; cursor: not-allowed; }
+.dg-switch:where([aria-busy="true"]) { opacity: 0.6; cursor: progress; }
+
+/* two classes: wins over `.dg-select` wherever this file lands in the bundle */
+.dg-select.dg-cell-select {
+  block-size: var(--dg-cell-btn-h);
+  max-inline-size: 100%;
+  field-sizing: content;   /* as wide as the current choice, also while every option is in it */
+  margin-block: calc((var(--dg-line-height) * 1em - var(--dg-cell-btn-h)) / 2);
+  vertical-align: top;
+}
+.dg-select.dg-cell-select:where([aria-disabled="true"]) { opacity: 0.5; cursor: not-allowed; }
+.dg-select.dg-cell-select:where([aria-busy="true"]) { opacity: 0.6; cursor: progress; }
+
+@media (forced-colors: active) {
+  .dg-switch-track { forced-color-adjust: none; border: 1px solid ButtonText; background: ButtonFace; }
+  .dg-switch-thumb { background: ButtonText; }
+  .dg-switch:where([aria-checked="true"]) .dg-switch-track { border-color: ButtonText; background: Highlight; }
+  .dg-switch:where([aria-checked="true"]) .dg-switch-thumb { background: HighlightText; }
+  .dg-switch:focus-visible { outline-color: Highlight; }
+}

@@ -16,7 +16,8 @@ export interface KeyboardGridApi {
 }
 
 const WIDGETS = "a[href], button, input, select, textarea, [tabindex]:not(td):not(th)";
-const TYPING = "input:not([type=checkbox]):not([type=radio]), select, textarea, [contenteditable]";
+// an editable cell's select does not need the arrows while closed: they would change (and save) its value
+const TYPING = "input:not([type=checkbox]):not([type=radio]), select:not(.dg-cell-select), textarea, [contenteditable]";
 
 /* Keys: arrows (RTL aware) · Home/End · Ctrl+Home/End · PageUp/PageDown (page) · Enter/F2 into a multi-widget cell · Esc back */
 
