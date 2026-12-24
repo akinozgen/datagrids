@@ -165,6 +165,8 @@ test("progress: the fill follows the percentage, caps at the track and takes its
 });
 
 test("copy does not open a clickable row; the keyboard grid reaches the button", async ({ page }) => {
+  // wide enough for every column whatever font the machine has: responsive() folds the ones that do not fit
+  await page.setViewportSize({ width: 1700, height: 900 });
   await open(page);
   const g = g2(page);
   await cell(g, 0, "tutar").locator(".dg-copy").click();
@@ -222,6 +224,41 @@ test("keyboard grid: Enter and Tab walk the controls of a header cell", async ({
   await expect(controls.nth(2)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(th).toBeFocused();
+});
+
+test("responsive: the expand button leaves room for the value and its copy button", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await open(page);
+  await page.evaluate(async (src) => {
+    const { Datagrid, column, arraySource, responsive } = await import(src);
+    const card = document.querySelector("#hucreler .demo-card")!;
+    const rows = [0, 1, 2].map((id) => ({ id, kod: ["RPD-2611-ALFA", "UMB-9", "Işık Kulesi"][id], birim: "Şemsiye A.Ş.", b: "0 543 428 93 45", c: "Yeşil Ot teslimatı", d: "12.249,83", e: "Spencer Mansion" }));
+    for (const [name, o] of Object.entries({ copy: { copy: true }, sub: { sub: "birim" }, clamp: { clamp: 2 }, both: { copy: true, sub: "birim" } })) {
+      const box = document.createElement("div");
+      box.className = "e2e-ilk";
+      box.style.width = "380px";
+      box.innerHTML = "<table></table>";
+      card.prepend(box);
+      new Datagrid(box.firstElementChild, {
+        name: `ilk-${name}`,
+        rowKey: "id",
+        pager: false,
+        columns: [column.text("kod", { title: "Kod", ...o }), ...["b", "c", "d", "e"].map((k) => column.text(k, { title: `${k} kolonu` }))],
+        use: [arraySource(rows), responsive()],
+      });
+    }
+  }, entry);
+  await expect(page.locator(".e2e-ilk tbody .dg-expand")).toHaveCount(12);
+  const over = await page.locator(".e2e-ilk tbody td:has(> .dg-expand)").evaluateAll((cells) =>
+    cells.map((td) => {
+      const text = document.createRange();
+      text.selectNodeContents(td.querySelector(".dg-cell-value, .dg-clamp")!);
+      const value = text.getBoundingClientRect();
+      const end = td.querySelector(".dg-copy")?.getBoundingClientRect().left ?? td.getBoundingClientRect().right - parseFloat(getComputedStyle(td).paddingRight);
+      return Math.max(value.right - end, td.querySelector(".dg-expand")!.getBoundingClientRect().right - value.left);
+    }),
+  );
+  expect(Math.max(...over)).toBeLessThanOrEqual(0.6);
 });
 
 test("responsive: the copy button in the detail row works", async ({ page }) => {

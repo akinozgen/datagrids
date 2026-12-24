@@ -850,6 +850,8 @@ table.dg-table {
 :where([data-align="center"]) > .dg-cell > .dg-cell-main { justify-content: center; }
 /* responsive genişletme düğmesi blok sarmalayıcıyı alt satıra atmasın */
 .dg-expand:has(+ :is(.dg-cell, .dg-clamp)) { float: inline-start; }
+/* float kolonun en az genişliğine katılmaz: yerini (düğme + boşluğu) sarmalayıcı ayırır */
+.dg-expand + :is(.dg-cell, .dg-clamp) { margin-inline-start: calc(1.5 * var(--dg-u)); }
 .dg-clamp:where([data-lines="1"]) { --dg-clamp: 1; }
 .dg-clamp:where([data-lines="3"]) { --dg-clamp: 3; }
 .dg-copy {
