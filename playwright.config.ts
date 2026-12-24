@@ -13,13 +13,16 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  // the retry is there for its trace, a test that needs it still fails the run
+  retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   reporter: [["list"]],
   use: {
     baseURL: "http://localhost:5174",
     reducedMotion: "reduce",
     viewport: { width: 1280, height: 900 },
-    trace: process.env.CI ? "retain-on-failure" : "off",
+    // tracing doubles the run time: only the retry of a failed test is recorded
+    trace: "on-first-retry",
     launchOptions: browser ? { executablePath: browser } : {},
   },
   projects: [{ name: "brave" }],
