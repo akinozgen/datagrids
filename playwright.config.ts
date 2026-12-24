@@ -19,6 +19,7 @@ export default defineConfig({
     baseURL: "http://localhost:5174",
     reducedMotion: "reduce",
     viewport: { width: 1280, height: 900 },
+    trace: process.env.CI ? "retain-on-failure" : "off",
     launchOptions: browser ? { executablePath: browser } : {},
   },
   projects: [{ name: "brave" }],
